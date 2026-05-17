@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+{% block title %}Trajets{% endblock %}
+{% block breadcrumb %}Trajets{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center justify-content-between mb-4">
+  <div>
+    <h2 class="fw-bold mb-0" style="color:#0f172a">Gestion des trajets</h2>
+    <p class="text-muted mb-0" style="font-size:.85rem">{{ trajets|length }} trajet(s)</p>
+  </div>
+  {% if user.is_admin %}
+  <a href="{% url 'ajouter_trajet' %}" class="btn btn-primary">
+    <i class="bi bi-plus-lg"></i> Ajouter
+  </a>
+  {% endif %}
+</div>
+
+<div class="table-card">
+  <table class="table table-hover">
+    <thead>
+      <tr>
+        <th>Nom</th>
+        <th>Arrets</th>
+        <th>Navettes</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for trajet in trajets %}
+      <tr>
+        <td class="fw-semibold" style="font-size:.875rem">{{ trajet.nom }}</td>
+        <td style="font-size:.85rem">{{ trajet.arrets.count }} arrêt(s)</td>
+        <td style="font-size:.82rem">{{ trajet.nb_navettes }}</td>
+        <td>
+          <div class="d-flex gap-1">
+            <a href="{% url 'detail_trajet' trajet.pk %}" class="btn btn-sm btn-light" title="Détail">
+              <i class="bi bi-eye"></i>
+            </a>
+            {% if user.is_admin %}
+            <a href="{% url 'modifier_trajet' trajet.pk %}" class="btn btn-sm btn-light" title="Modifier">
+              <i class="bi bi-pencil"></i>
+            </a>
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="4" class="text-center py-5 text-muted">
+          <i class="bi bi-signpost-split" style="font-size:2rem;display:block;margin-bottom:.5rem"></i>
+          Aucun trajet trouvé
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

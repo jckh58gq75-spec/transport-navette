@@ -1,0 +1,88 @@
+{% extends 'base.html' %}
+
+{% block title %}Connexion — NavShuttle{% endblock %}
+
+{% block auth_content %}
+<style>
+  .login-wrapper {
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
+    min-height: 100vh;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem 1rem;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  }
+  .login-card {
+    background: #fff;
+    border-radius: 20px;
+    padding: 2.5rem;
+    width: 100%;
+    max-width: 420px;
+    box-shadow: 0 25px 60px rgba(0,0,0,.3);
+  }
+  .login-card .brand { text-align: center; margin-bottom: 2rem; }
+  .login-card .brand .icon {
+    width: 60px; height: 60px; background: #1a56db;
+    border-radius: 15px; display: flex; align-items: center;
+    justify-content: center; margin: 0 auto 1rem; font-size: 1.8rem;
+  }
+  .login-card h1 { font-size: 1.6rem; font-weight: 800; color: #0f172a; }
+  .login-card .subtitle { color: #64748b; font-size: .875rem; }
+  .form-control { border-radius: 10px; border: 1.5px solid #e2e8f0; padding: .65rem .9rem; font-size: .875rem; }
+  .form-control:focus { border-color: #1a56db; box-shadow: 0 0 0 3px rgba(26,86,219,.12); }
+  .btn-login { background: #1a56db; color: #fff; border-radius: 10px; padding: .7rem; font-weight: 600; width: 100%; border: none; font-size: .9rem; }
+  .btn-login:hover { background: #1240ad; color: #fff; }
+  label { font-size: .8rem; font-weight: 600; color: #374151; margin-bottom: .35rem; }
+</style>
+
+<div class="login-wrapper">
+  <div class="login-card">
+    <div class="brand">
+      <div class="icon">🚌</div>
+      <h1>NavShuttle</h1>
+      <p class="subtitle">Suivi des navettes universitaires</p>
+    </div>
+    
+    {% for msg in messages %}
+    <div class="alert alert-danger py-2" style="font-size:.85rem;border-radius:10px">{{ msg }}</div>
+    {% endfor %}
+    
+    <form method="post">
+      {% csrf_token %}
+      <div class="mb-3">
+        <label>Nom d'utilisateur</label>
+        <div class="input-group">
+          <span class="input-group-text" style="border-radius:10px 0 0 10px;border-color:#e2e8f0">
+            <i class="bi bi-person" style="color:#64748b"></i>
+          </span>
+          <input type="text" name="username" class="form-control" 
+                 style="border-radius:0 10px 10px 0" placeholder="votre_identifiant" required autofocus>
+        </div>
+      </div>
+      <div class="mb-4">
+        <label>Mot de passe</label>
+        <div class="input-group">
+          <span class="input-group-text" style="border-radius:10px 0 0 10px;border-color:#e2e8f0">
+            <i class="bi bi-lock" style="color:#64748b"></i>
+          </span>
+          <input type="password" name="password" class="form-control"
+                 style="border-radius:0 10px 10px 0" placeholder="••••••••" required>
+        </div>
+      </div>
+      <button type="submit" class="btn-login">
+        <i class="bi bi-box-arrow-in-right"></i> Se connecter
+      </button>
+    </form>
+    
+    <p class="text-center mt-3 mb-0" style="font-size:.82rem;color:#64748b">
+      Les comptes parents doivent être vérifiés par un administrateur avant d'accéder au tableau de bord.
+    </p>
+    <p class="text-center mt-2 mb-0" style="font-size:.82rem;color:#64748b">
+      Pas encore de compte ? 
+      <a href="{% url 'register' %}" style="color:#1a56db;font-weight:600">S'inscrire</a>
+    </p>
+  </div>
+</div>
+{% endblock %}

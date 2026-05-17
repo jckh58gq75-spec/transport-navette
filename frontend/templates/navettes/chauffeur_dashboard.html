@@ -1,0 +1,585 @@
+{% extends 'base.html' %}
+{% load l10n %}
+
+{% block title %}Espace Chauffeur — NavShuttle{% endblock %}
+{% block breadcrumb %}Mon Espace Chauffeur{% endblock %}
+
+{% block content %}
+{% csrf_token %}
+<div class="row g-4">
+  
+  <!-- Left Column: Controls & Journey Progression -->
+  <div class="col-lg-5">
+    
+    <!-- Driver Info Banner -->
+    <div class="card border-0 shadow-sm mb-4" style="border-radius: 16px; background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); color: white;">
+      <div class="card-body p-4">
+        <div class="d-flex align-items-center gap-3">
+          <div class="rounded-circle bg-white bg-opacity-10 d-flex align-items-center justify-content-center" style="width: 56px; height: 56px;">
+            <i class="bi bi-person-badge-fill fs-3 text-info"></i>
+          </div>
+          <div>
+            <h5 class="fw-bold mb-0">Espace Conducteur</h5>
+            <p class="small mb-0 text-muted" style="color: #94a3b8 !important;">Pilotez votre navette et mettez à jour votre statut de trajet en temps réel.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {% if navettes %}
+      {% for navette in navettes %}
+        <!-- Active Journey Cockpit -->
+        <div class="card border-0 shadow-sm mb-4" style="border-radius: 16px;" id="navette-card-{{ navette.id }}">
+          <div class="card-body p-4">
+            
+            <!-- Shuttle details header -->
+            <div class="d-flex justify-content-between align-items-start mb-3">
+              <div>
+                <span class="badge bg-primary bg-opacity-10 text-primary px-3 py-1 fw-bold mb-2" id="badge-statut-{{ navette.id }}" style="font-size: 0.75rem;">
+                  {{ navette.get_statut_display }}
+                </span>
+                <h4 class="fw-bold mb-0 text-dark">{{ navette.immatriculation }}</h4>
+                <p class="text-muted small mb-0">{{ navette.modele }}</p>
+              </div>
+              <div class="bg-light p-3 rounded-4 border border-light">
+                <i class="bi bi-bus-front fs-3 text-secondary"></i>
+              </div>
+            </div>
+
+            <!-- Trajet Details -->
+            {% if navette.trajet %}
+              <div class="p-3 rounded-4 bg-light mb-4 border border-light">
+                <span class="small fw-semibold text-muted d-block mb-2 text-uppercase tracking-wider" style="font-size: 0.7rem;"><i class="bi bi-signpost-split-fill me-1"></i> Ligne assignée</span>
+                <h6 class="fw-bold text-dark mb-1">{{ navette.trajet.nom }}</h6>
+                <p class="small text-muted mb-3">{{ navette.trajet.description|default:"Aucune description configurée." }}</p>
+                
+                <!-- Departure & Arrival points -->
+                <div class="row g-2 pt-2 border-top border-light" style="font-size: 0.8rem;">
+                  <div class="col-6">
+                    <span class="text-muted d-block small"><i class="bi bi-geo-alt-fill text-success"></i> Point Départ</span>
+                    <strong class="text-dark" style="font-size: 0.85rem;">
+                      {% if navette.trajet.get_arrets_ordonnes %}
+                        {{ navette.trajet.get_arrets_ordonnes.first.arret.nom }}
+                      {% else %}
+                        Non défini
+                      {% endif %}
+                    </strong>
+                  </div>
+                  <div class="col-6 border-start ps-3">
+                    <span class="text-muted d-block small"><i class="bi bi-geo-fill text-danger"></i> Point d'Arrivée</span>
+                    <strong class="text-dark" style="font-size: 0.85rem;">
+                      {% if navette.trajet.get_arrets_ordonnes %}
+                        {{ navette.trajet.get_arrets_ordonnes.last.arret.nom }}
+                      {% else %}
+                        Non défini
+                      {% endif %}
+                    </strong>
+                  </div>
+                </div>
+              </div>
+            {% else %}
+              <div class="alert alert-warning rounded-4 small mb-4 py-3" role="alert">
+                <i class="bi bi-exclamation-triangle-fill me-2"></i> Aucun trajet ne vous est attribué actuellement.
+              </div>
+            {% endif %}
+
+            <hr class="my-3 text-muted" style="opacity: 0.15;">
+
+            <!-- 🚀 CONDUITE LIVE (DÉPART & ARRÊT ACTIONS) -->
+            <h6 class="fw-bold text-dark mb-3"><i class="bi bi-activity text-primary me-2"></i> Pilotage de la Ligne & Statut</h6>
+            
+            <!-- Active Status Indicator -->
+            <div class="d-flex align-items-center justify-content-between mb-4 p-3 rounded-4 
+              {% if navette.statut == 'en_service' %}bg-success bg-opacity-10 border border-success border-opacity-20
+              {% elif navette.statut == 'maintenance' %}bg-warning bg-opacity-10 border border-warning border-opacity-20
+              {% else %}bg-secondary bg-opacity-10 border border-secondary border-opacity-20{% endif %}" id="status-container-{{ navette.id }}">
+              <div class="d-flex align-items-center gap-2">
+                <div class="rounded-circle 
+                  {% if navette.statut == 'en_service' %}bg-success spinner-grow spinner-grow-sm
+                  {% elif navette.statut == 'maintenance' %}bg-warning
+                  {% else %}bg-secondary{% endif %}" role="status" style="width: 10px; height: 10px;" id="status-dot-indicator-{{ navette.id }}"></div>
+                <span class="fw-bold 
+                  {% if navette.statut == 'en_service' %}text-success
+                  {% elif navette.statut == 'maintenance' %}text-warning-emphasis
+                  {% else %}text-secondary{% endif %}" id="status-text-{{ navette.id }}" style="font-size: 0.9rem;">
+                  {% if navette.statut == 'en_service' %}TRAJET EN COURS
+                  {% elif navette.statut == 'maintenance' %}EN MAINTENANCE
+                  {% else %}HORS SERVICE / À L'ARRÊT{% endif %}
+                </span>
+              </div>
+              <small class="text-muted" style="font-size: 0.75rem;">Capacité: {{ navette.capacite }} places</small>
+            </div>
+
+            <!-- Big Buttons for Départ, Arrêt, and Maintenance -->
+            <div class="row g-2 mb-4">
+              <!-- DÉPART BUTTON -->
+              <div class="col-4">
+                <button class="btn btn-success w-100 py-3 d-flex flex-column align-items-center justify-content-center border-0 shadow-sm journey-control-btn {% if navette.statut == 'en_service' %}disabled{% endif %}" 
+                        id="btn-depart-{{ navette.id }}" 
+                        data-shuttle-id="{{ navette.id }}" 
+                        data-status="en_service" 
+                        style="border-radius: 12px; background: linear-gradient(135deg, #10b981 0%, #059669 100%);">
+                  <i class="bi bi-play-circle-fill fs-4 mb-1"></i>
+                  <span class="fw-bold" style="font-size: 0.75rem;">Départ</span>
+                </button>
+              </div>
+              <!-- ARRÊT BUTTON -->
+              <div class="col-4">
+                <button class="btn btn-danger w-100 py-3 d-flex flex-column align-items-center justify-content-center border-0 shadow-sm journey-control-btn {% if navette.statut == 'a_larret' %}disabled{% endif %}" 
+                        id="btn-arret-{{ navette.id }}" 
+                        data-shuttle-id="{{ navette.id }}" 
+                        data-status="a_larret" 
+                        style="border-radius: 12px; background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);">
+                  <i class="bi bi-stop-circle-fill fs-4 mb-1"></i>
+                  <span class="fw-bold" style="font-size: 0.75rem;">Fin Trajet</span>
+                </button>
+              </div>
+              <!-- MAINTENANCE BUTTON -->
+              <div class="col-4">
+                <button class="btn btn-warning w-100 py-3 d-flex flex-column align-items-center justify-content-center border-0 shadow-sm journey-control-btn text-white {% if navette.statut == 'maintenance' %}disabled{% endif %}" 
+                        id="btn-maintenance-{{ navette.id }}" 
+                        data-shuttle-id="{{ navette.id }}" 
+                        data-status="maintenance" 
+                        style="border-radius: 12px; background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);">
+                  <i class="bi bi-tools fs-4 mb-1"></i>
+                  <span class="fw-bold" style="font-size: 0.75rem;">Maintenance</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- GPS Simulation control -->
+            <div class="p-3 rounded-4 bg-light border border-light">
+              <h6 class="fw-bold text-dark mb-1 small"><i class="bi bi-cpu-fill text-warning me-1"></i> Simulateur GPS</h6>
+              <p class="text-muted mb-3" style="font-size: 0.78rem;">Déplacez virtuellement la navette le long de son trajet pour les tests.</p>
+              <button class="btn btn-dark btn-sm w-100 py-2 border-0 fw-bold shadow-sm" id="simulate-movement-btn" style="border-radius: 8px;">
+                <i class="bi bi-lightning-charge-fill text-warning me-1"></i> Déplacer la navette
+              </button>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- 🎓 ASSIGNED STUDENTS SECTION -->
+        <div class="card border-0 shadow-sm mb-4" style="border-radius: 16px;">
+          <div class="card-header bg-white border-0 pt-4 px-4 pb-0">
+            <h5 class="fw-bold text-dark mb-0"><i class="bi bi-mortarboard-fill text-primary me-2"></i> Étudiants à transporter</h5>
+            <p class="text-muted small mb-0">Liste des élèves enregistrés pour cette ligne.</p>
+          </div>
+          <div class="card-body p-4">
+            {% if navette.assigned_students %}
+              <div class="d-flex flex-column gap-3">
+                {% for student in navette.assigned_students %}
+                  <div class="p-3 rounded-4 bg-light border border-light d-flex justify-content-between align-items-center">
+                    <div>
+                      <h6 class="fw-bold text-dark mb-1">{{ student.get_full_name|default:student.username }}</h6>
+                      <small class="text-muted d-block"><i class="bi bi-envelope me-1"></i> {{ student.email }}</small>
+                      {% if student.telephone %}
+                        <small class="text-muted d-block mt-1"><i class="bi bi-telephone me-1"></i> {{ student.telephone }}</small>
+                      {% endif %}
+                    </div>
+                    {% if student.telephone %}
+                      <a href="tel:{{ student.telephone }}" class="btn btn-sm btn-primary d-flex align-items-center justify-content-center" style="width: 36px; height: 36px; border-radius: 50%;">
+                        <i class="bi bi-telephone-fill"></i>
+                      </a>
+                    {% endif %}
+                  </div>
+                {% endfor %}
+              </div>
+            {% else %}
+              <div class="text-center py-3 text-muted">
+                <i class="bi bi-people fs-2 mb-2 d-block"></i>
+                <small class="fw-semibold">Aucun étudiant n'est assigné à votre navette.</small>
+              </div>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- 📅 PLANNING & HORAIRES SECTION -->
+        <div class="card border-0 shadow-sm mb-4" style="border-radius: 16px;">
+          <div class="card-header bg-white border-0 pt-4 px-4 pb-0">
+            <h5 class="fw-bold text-dark mb-0"><i class="bi bi-calendar-week-fill text-primary me-2"></i> Planning & Horaires de service</h5>
+            <p class="text-muted small mb-0">Vos horaires de travail planifiés par l'administration.</p>
+          </div>
+          <div class="card-body p-4">
+            {% if navette.assigned_horaires %}
+              <div class="d-flex flex-column gap-2">
+                {% for h in navette.assigned_horaires %}
+                  <div class="p-3 rounded-4 bg-light border border-light d-flex justify-content-between align-items-center">
+                    <div>
+                      <span class="badge bg-primary bg-opacity-10 text-primary fw-bold mb-1" style="font-size: 0.75rem;">
+                        {{ h.get_jour_display }}
+                      </span>
+                      <h6 class="fw-bold text-dark mb-0" style="font-size: 0.85rem;">{{ h.trajet.nom }}</h6>
+                    </div>
+                    <span class="badge bg-dark text-white px-3 py-2 fw-bold" style="font-size: 0.85rem; border-radius: 8px;">
+                      <i class="bi bi-clock me-1"></i> {{ h.heure_depart|time:"H:i" }}
+                    </span>
+                  </div>
+                {% endfor %}
+              </div>
+            {% else %}
+              <div class="text-center py-3 text-muted">
+                <i class="bi bi-calendar-x fs-2 mb-2 d-block"></i>
+                <small class="fw-semibold">Aucun horaire n'est configuré pour votre navette.</small>
+              </div>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- Stop Checklist timeline -->
+        {% if navette.trajet %}
+          <div class="card border-0 shadow-sm" style="border-radius: 16px;">
+            <div class="card-header bg-white border-0 pt-4 px-4 pb-0">
+              <h5 class="fw-bold text-dark mb-0"><i class="bi bi-list-check text-primary me-2"></i> Progression du Trajet</h5>
+              <p class="text-muted small mb-0">Cochez les arrêts au fur et à mesure que vous les rejoignez.</p>
+            </div>
+            <div class="card-body p-4">
+              <div class="timeline" style="position: relative; padding-left: 28px; border-left: 2px dashed #e2e8f0; margin-left: 12px;">
+                {% for ta in navette.trajet.get_arrets_ordonnes %}
+                  <div class="timeline-item mb-4 position-relative" id="stop-item-{{ ta.arret.id }}">
+                    
+                    <!-- Circle indicator -->
+                    <div class="timeline-dot bg-white border border-secondary" id="stop-dot-{{ ta.arret.id }}" style="position: absolute; left: -39px; top: 4px; width: 22px; height: 22px; border-radius: 50%; border-width: 4px !important; box-shadow: 0 2px 4px rgba(0,0,0,0.08); transition: all 0.3s ease;"></div>
+                    
+                    <div class="d-flex justify-content-between align-items-center">
+                      <div>
+                        <h6 class="fw-bold text-dark mb-0" id="stop-name-{{ ta.arret.id }}">{{ ta.arret.nom }}</h6>
+                        <span class="text-muted d-block small mt-1"><i class="bi bi-clock me-1"></i> Prévu : {{ ta.heure_passage|time:"H:i" }}</span>
+                      </div>
+                      
+                      <!-- Toggle checklist button -->
+                      <button class="btn btn-sm btn-outline-primary py-1 px-3 check-stop-btn" data-stop-id="{{ ta.arret.id }}" style="border-radius: 8px; font-size: 0.78rem;">
+                        <i class="bi bi-check-lg me-1"></i> Rejoint
+                      </button>
+                    </div>
+                  </div>
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+        {% endif %}
+      {% endfor %}
+    {% else %}
+      <div class="card border-0 shadow-sm text-center p-5" style="border-radius: 16px;">
+        <div class="card-body py-4">
+          <i class="bi bi-exclamation-triangle-fill text-warning display-4 mb-3"></i>
+          <h5 class="fw-bold text-dark">Aucune navette assignée</h5>
+          <p class="text-muted small mb-0">Vous n'êtes associé à aucun véhicule. Veuillez demander à l'administrateur de vous lier à une navette depuis l'onglet Chauffeurs.</p>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+
+  <!-- Right Column: Live GPS Leaflet Tracking Map -->
+  <div class="col-lg-7">
+    <div class="card border-0 shadow-sm h-100" style="border-radius: 16px; overflow: hidden; min-height: 580px;">
+      <div class="card-header bg-white border-0 py-3 d-flex justify-content-between align-items-center">
+        <h5 class="fw-bold text-dark mb-0"><i class="bi bi-map-fill text-primary me-2"></i> Localisation GPS en Direct</h5>
+        <span class="badge bg-success-subtle text-success border border-success-subtle d-flex align-items-center gap-1">
+          <span class="spinner-grow spinner-grow-sm" role="status" aria-hidden="true" style="width: 8px; height: 8px;"></span> GPS Actif
+        </span>
+      </div>
+      <div class="card-body p-0 position-relative" style="height: 580px;">
+        <div id="live-map" style="height: 100%; width: 100%;"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if navettes %}
+<script>
+  document.addEventListener("DOMContentLoaded", function() {
+    // Helper to get CSRF token from cookies
+    function getCookie(name) {
+      let cookieValue = null;
+      if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+          const cookie = cookies[i].trim();
+          if (cookie.substring(0, name.length + 1) === (name + '=')) {
+            cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+            break;
+          }
+        }
+      }
+      return cookieValue;
+    }
+    const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]')?.value || getCookie('csrftoken') || "{{ csrf_token }}";
+
+    // LocalStorage management for the stops check state
+    const restoreStopsState = () => {
+      document.querySelectorAll(".check-stop-btn").forEach(btn => {
+        const stopId = btn.getAttribute("data-stop-id");
+        const isChecked = localStorage.getItem(`shuttle_stop_checked_${stopId}`) === "true";
+        if (isChecked) {
+          btn.classList.remove("btn-outline-primary");
+          btn.classList.add("btn-success", "text-white");
+          btn.innerHTML = `<i class="bi bi-check-circle-fill me-1"></i> Passé`;
+          
+          const dot = document.getElementById(`stop-dot-${stopId}`);
+          if (dot) {
+            dot.style.borderColor = "#10b981";
+            dot.style.backgroundColor = "#10b981";
+          }
+          const item = document.getElementById(`stop-item-${stopId}`);
+          if (item) {
+            item.style.opacity = "0.55";
+          }
+        }
+      });
+    };
+
+    let map = null;
+    let liveShuttleMarker = null;
+    let mapInitialized = false;
+
+    {% for navette in navettes %}
+    {
+      const shuttleId = {{ navette.id }};
+      let shuttleLat = {{ navette.latitude|unlocalize }};
+      let shuttleLng = {{ navette.longitude|unlocalize }};
+      
+      // Initialize map only once using the first navette
+      if (!mapInitialized) {
+        mapInitialized = true;
+        map = L.map('live-map').setView([shuttleLat, shuttleLng], 14);
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+
+        const shuttleIcon = L.divIcon({
+          html: `<div style="background-color: #0f172a; color: white; border-radius: 50%; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border: 3px solid white; box-shadow: 0 4px 12px rgba(0,0,0,0.3); font-size: 1.25rem;"><i class="bi bi-bus-front-fill"></i></div>`,
+          className: '',
+          iconSize: [40, 40],
+          iconAnchor: [20, 20]
+        });
+
+        liveShuttleMarker = L.marker([shuttleLat, shuttleLng], { icon: shuttleIcon })
+          .addTo(map)
+          .bindPopup("<strong>Ma navette</strong>");
+
+        // Add route stops on the Leaflet Map
+        const stops = [
+          {% if navette.trajet %}
+            {% for ta in navette.trajet.get_arrets_ordonnes %}
+              {
+                lat: {{ ta.arret.latitude|unlocalize }},
+                lng: {{ ta.arret.longitude|unlocalize }},
+                name: "{{ ta.arret.nom }}",
+                time: "{{ ta.heure_passage|time:'H:i' }}"
+              },
+            {% endfor %}
+          {% endif %}
+        ];
+
+        stops.forEach((stop, index) => {
+          const stopIcon = L.divIcon({
+            html: `<div style="background-color: #fff; color: #475569; border-radius: 50%; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; border: 2px solid #475569; box-shadow: 0 2px 4px rgba(0,0,0,0.15); font-weight: 700; font-size: 0.7rem;">${index + 1}</div>`,
+            className: '',
+            iconSize: [24, 24],
+            iconAnchor: [12, 12]
+          });
+
+          L.marker([stop.lat, stop.lng], { icon: stopIcon })
+            .addTo(map)
+            .bindPopup(`<strong>Arrêt ${index + 1} : ${stop.name}</strong><br><i class="bi bi-clock"></i> Heure : ${stop.time}`);
+        });
+
+        if (stops.length >= 2) {
+          const latlngs = stops.map(s => [s.lat, s.lng]);
+          L.polyline(latlngs, { color: '#3b82f6', weight: 4, opacity: 0.6, dashArray: '5, 8' }).addTo(map);
+        }
+      }
+
+      // Restoring checked stops from memory
+      restoreStopsState();
+
+      // Handle individual stop clicks
+      document.querySelectorAll(`#navette-card-${shuttleId} .check-stop-btn`).forEach(btn => {
+        btn.addEventListener("click", function() {
+          const stopId = this.getAttribute("data-stop-id");
+          const isChecked = this.classList.contains("btn-success");
+          
+          if (!isChecked) {
+            // Check
+            this.classList.remove("btn-outline-primary");
+            this.classList.add("btn-success", "text-white");
+            this.innerHTML = `<i class="bi bi-check-circle-fill me-1"></i> Passé`;
+            
+            const dot = document.getElementById(`stop-dot-${stopId}`);
+            if (dot) {
+              dot.style.borderColor = "#10b981";
+              dot.style.backgroundColor = "#10b981";
+            }
+            const item = document.getElementById(`stop-item-${stopId}`);
+            if (item) {
+              item.style.opacity = "0.55";
+            }
+            localStorage.setItem(`shuttle_stop_checked_${stopId}`, "true");
+          } else {
+            // Uncheck
+            this.classList.remove("btn-success", "text-white");
+            this.classList.add("btn-outline-primary");
+            this.innerHTML = `<i class="bi bi-check-lg me-1"></i> Rejoint`;
+            
+            const dot = document.getElementById(`stop-dot-${stopId}`);
+            if (dot) {
+              dot.style.borderColor = "#6c757d";
+              dot.style.backgroundColor = "#ffffff";
+            }
+            const item = document.getElementById(`stop-item-${stopId}`);
+            if (item) {
+              item.style.opacity = "1";
+            }
+            localStorage.setItem(`shuttle_stop_checked_${stopId}`, "false");
+          }
+        });
+      });
+
+      // DÉPART, ARRÊT, MAINTENANCE ACTIONS
+      document.querySelectorAll(`#navette-card-${shuttleId} .journey-control-btn`).forEach(btn => {
+        btn.addEventListener("click", function() {
+          if (this.classList.contains("disabled")) return;
+          
+          const status = this.getAttribute("data-status");
+          const sId = this.getAttribute("data-shuttle-id");
+          
+          fetch(`/navettes/${sId}/statut/`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-CSRFToken": csrftoken
+            },
+            body: JSON.stringify({ statut: status })
+          })
+          .then(res => {
+            if (!res.ok) {
+              return res.text().then(text => {
+                throw new Error(`HTTP ${res.status}: ${text}`);
+              });
+            }
+            return res.json();
+          })
+          .then(data => {
+            if (data.success) {
+              // Update status texts and classes dynamically
+              const badge = document.getElementById(`badge-statut-${shuttleId}`);
+              badge.textContent = data.statut;
+              
+              const statusContainer = document.getElementById(`status-container-${shuttleId}`);
+              const statusText = document.getElementById(`status-text-${shuttleId}`);
+              const statusDot = document.getElementById(`status-dot-indicator-${shuttleId}`);
+              
+              const btnDepart = document.getElementById(`btn-depart-${shuttleId}`);
+              const btnArret = document.getElementById(`btn-arret-${shuttleId}`);
+              const btnMaintenance = document.getElementById(`btn-maintenance-${shuttleId}`);
+
+              // Reset disabled classes
+              btnDepart.classList.remove("disabled");
+              btnArret.classList.remove("disabled");
+              btnMaintenance.classList.remove("disabled");
+
+              if (status === 'en_service') {
+                badge.className = `badge bg-success bg-opacity-10 text-success mb-2 px-3 py-1 fw-bold`;
+                
+                statusContainer.className = "d-flex align-items-center justify-content-between mb-4 p-3 rounded-4 bg-success bg-opacity-10 border border-success border-opacity-20";
+                statusDot.className = "rounded-circle bg-success spinner-grow spinner-grow-sm";
+                statusText.className = "fw-bold text-success";
+                statusText.textContent = "TRAJET EN COURS";
+                
+                btnDepart.classList.add("disabled");
+              } else if (status === 'maintenance') {
+                badge.className = `badge bg-warning bg-opacity-10 text-warning mb-2 px-3 py-1 fw-bold`;
+                
+                statusContainer.className = "d-flex align-items-center justify-content-between mb-4 p-3 rounded-4 bg-warning bg-opacity-10 border border-warning border-opacity-20";
+                statusDot.className = "rounded-circle bg-warning";
+                statusText.className = "fw-bold text-warning-emphasis";
+                statusText.textContent = "EN MAINTENANCE";
+                
+                btnMaintenance.classList.add("disabled");
+              } else {
+                badge.className = `badge bg-secondary bg-opacity-10 text-secondary mb-2 px-3 py-1 fw-bold`;
+                
+                statusContainer.className = "d-flex align-items-center justify-content-between mb-4 p-3 rounded-4 bg-secondary bg-opacity-10 border border-secondary border-opacity-20";
+                statusDot.className = "rounded-circle bg-secondary";
+                statusText.className = "fw-bold text-secondary";
+                statusText.textContent = "HORS SERVICE / À L'ARRÊT";
+                
+                btnArret.classList.add("disabled");
+
+                // If ending the journey, reset the local checklist progress
+                document.querySelectorAll(`#navette-card-${shuttleId} .check-stop-btn`).forEach(b => {
+                  const sId = b.getAttribute("data-stop-id");
+                  localStorage.removeItem(`shuttle_stop_checked_${sId}`);
+                  b.classList.remove("btn-success", "text-white");
+                  b.classList.add("btn-outline-primary");
+                  b.innerHTML = `<i class="bi bi-check-lg me-1"></i> Rejoint`;
+                  
+                  const dot = document.getElementById(`stop-dot-${sId}`);
+                  if (dot) {
+                    dot.style.borderColor = "#6c757d";
+                    dot.style.backgroundColor = "#ffffff";
+                  }
+                  const item = document.getElementById(`stop-item-${sId}`);
+                  if (item) {
+                    item.style.opacity = "1";
+                  }
+                });
+              }
+            } else {
+              alert("Erreur: " + data.error);
+            }
+          })
+          .catch(err => {
+            console.error("Erreur action statut :", err);
+            alert("Erreur de connexion au serveur : " + err.message);
+          });
+        });
+      });
+
+      // LIVE GPS simulation
+      const simulateBtn = document.querySelector(`#navette-card-${shuttleId} #simulate-movement-btn`);
+      if (simulateBtn) {
+        simulateBtn.addEventListener("click", function() {
+          simulateBtn.disabled = true;
+          simulateBtn.innerHTML = `<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> En cours...`;
+          
+          fetch("{% url 'api_simuler' %}", {
+            method: "POST",
+            headers: {
+              "X-CSRFToken": csrftoken
+            }
+          })
+          .then(res => res.json())
+          .then(data => {
+            fetch("{% url 'api_positions' %}")
+              .then(response => response.json())
+              .then(posData => {
+                const current = posData.navettes.find(n => n.id === shuttleId);
+                if (current && liveShuttleMarker && map) {
+                  const newLatLng = [current.lat, current.lng];
+                  liveShuttleMarker.setLatLng(newLatLng);
+                  map.panTo(newLatLng);
+                }
+                
+                simulateBtn.disabled = false;
+                simulateBtn.innerHTML = `<i class="bi bi-lightning-charge-fill text-warning me-1"></i> Déplacer la navette`;
+              });
+          })
+          .catch(err => {
+            console.error("Erreur de simulation :", err);
+            simulateBtn.disabled = false;
+            simulateBtn.innerHTML = `<i class="bi bi-lightning-charge-fill text-warning me-1"></i> Déplacer la navette`;
+          });
+        });
+      }
+    }
+    {% endfor %}
+  });
+</script>
+{% endif %}
+{% endblock %}

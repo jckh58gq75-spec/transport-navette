@@ -1,0 +1,98 @@
+{% extends 'base.html' %}
+{% block title %}Navettes{% endblock %}
+{% block breadcrumb %}Navettes{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center justify-content-between mb-4">
+  <div>
+    <h2 class="fw-bold mb-0" style="color:#0f172a">Gestion des navettes</h2>
+    <p class="text-muted mb-0" style="font-size:.85rem">{{ navettes|length }} navette(s)</p>
+  </div>
+  {% if user.is_admin %}
+  <a href="{% url 'ajouter_navette' %}" class="btn btn-primary">
+    <i class="bi bi-plus-lg"></i> Ajouter
+  </a>
+  {% endif %}
+</div>
+
+<!-- Filtres -->
+<div class="table-card mb-4 p-3">
+  <form method="get" class="row g-2 align-items-end">
+    <div class="col-md-5">
+      <label class="form-label" style="font-size:.78rem;font-weight:600;color:#64748b">RECHERCHE</label>
+      <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" 
+             placeholder="Immatriculation, modèle...">
+    </div>
+    <div class="col-md-4">
+      <label class="form-label" style="font-size:.78rem;font-weight:600;color:#64748b">STATUT</label>
+      <select name="statut" class="form-select form-select-sm">
+        <option value="">Tous</option>
+        {% for val, label in statuts %}
+        <option value="{{ val }}" {% if val == statut %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <button type="submit" class="btn btn-primary btn-sm w-100">
+        <i class="bi bi-search"></i> Filtrer
+      </button>
+    </div>
+  </form>
+</div>
+
+<div class="table-card">
+  <table class="table table-hover">
+    <thead>
+      <tr>
+        <th>Immatriculation</th>
+        <th>Modèle</th>
+        <th>Trajet</th>
+        <th>Statut</th>
+        <th>Capacité</th>
+        <th>Position</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for navette in navettes %}
+      <tr>
+        <td class="fw-semibold" style="font-size:.875rem">{{ navette.immatriculation }}</td>
+        <td style="font-size:.85rem">{{ navette.modele }}</td>
+        <td style="font-size:.82rem">{{ navette.trajet|default:"—" }}</td>
+        <td>
+          <span class="badge badge-{{ navette.statut }} rounded-pill px-2" style="font-size:.75rem">
+            {{ navette.get_statut_display }}
+          </span>
+        </td>
+        <td style="font-size:.82rem">{{ navette.capacite }} pl.</td>
+        <td style="font-size:.75rem;color:#64748b;font-family:monospace">
+          {{ navette.latitude|floatformat:4 }}, {{ navette.longitude|floatformat:4 }}
+        </td>
+        <td>
+          <div class="d-flex gap-1">
+            <a href="{% url 'detail_navette' navette.pk %}" class="btn btn-sm btn-light" title="Détail">
+              <i class="bi bi-eye"></i>
+            </a>
+            {% if user.is_admin %}
+            <a href="{% url 'modifier_navette' navette.pk %}" class="btn btn-sm btn-light" title="Modifier">
+              <i class="bi bi-pencil"></i>
+            </a>
+            <a href="{% url 'supprimer_navette' navette.pk %}" class="btn btn-sm btn-light text-danger" title="Supprimer">
+              <i class="bi bi-trash"></i>
+            </a>
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="7" class="text-center py-5 text-muted">
+          <i class="bi bi-bus-front" style="font-size:2rem;display:block;margin-bottom:.5rem"></i>
+          Aucune navette trouvée
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

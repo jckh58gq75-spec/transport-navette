@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% block title %}{{ titre }}{% endblock %}
+{% block breadcrumb %}
+  <a href="{% url 'liste_navettes' %}">Navettes</a> / {{ titre }}
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <div class="d-flex align-items-center mb-4">
+      <a href="{% url 'liste_navettes' %}" class="btn btn-sm btn-light me-3">
+        <i class="bi bi-arrow-left"></i>
+      </a>
+      <h2 class="fw-bold mb-0">{{ titre }}</h2>
+    </div>
+    
+    <div class="table-card p-4">
+      <form method="post">
+        {% csrf_token %}
+        {% for field in form %}
+        <div class="mb-3">
+          <label class="form-label" style="font-size:.82rem;font-weight:600;color:#374151">
+            {{ field.label }}
+            {% if field.field.required %}<span class="text-danger">*</span>{% endif %}
+          </label>
+          {{ field }}
+          {% if field.errors %}
+          <div class="text-danger" style="font-size:.78rem;margin-top:.25rem">{{ field.errors.0 }}</div>
+          {% endif %}
+          {% if field.help_text %}
+          <div class="text-muted" style="font-size:.76rem;margin-top:.25rem">{{ field.help_text }}</div>
+          {% endif %}
+        </div>
+        {% endfor %}
+        
+        <div class="d-flex gap-2 justify-content-end mt-4 pt-3" style="border-top:1px solid #f1f5f9">
+          <a href="{% url 'liste_navettes' %}" class="btn btn-light">Annuler</a>
+          <button type="submit" class="btn btn-primary">
+            <i class="bi bi-check-lg"></i> 
+            {% if navette %}Enregistrer{% else %}Créer{% endif %}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

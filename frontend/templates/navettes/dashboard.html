@@ -1,0 +1,232 @@
+{% extends 'base.html' %}
+{% block title %}Tableau de bord{% endblock %}
+{% block breadcrumb %}Tableau de bord{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center justify-content-between mb-4">
+  <div>
+    <h2 class="fw-bold mb-0" style="color:#0f172a">Tableau de bord</h2>
+    <p class="text-muted mb-0" style="font-size:.85rem">Vue d'ensemble du système de navettes</p>
+  </div>
+  {% if user.is_admin %}
+  <div class="d-flex gap-2">
+    <a href="{% url 'admin_users_dashboard' %}" class="btn btn-dark" style="border-radius: 10px;">
+      <i class="bi bi-shield-lock-fill me-1"></i> Panel Administration
+    </a>
+    <a href="{% url 'ajouter_navette' %}" class="btn btn-primary" style="border-radius: 10px;">
+      <i class="bi bi-plus-lg"></i> Nouvelle navette
+    </a>
+  </div>
+  {% endif %}
+</div>
+
+<!-- STATS CARDS -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="stat-card">
+      <div class="icon" style="background:#eff6ff">
+        <i class="bi bi-bus-front-fill" style="color:#2563eb"></i>
+      </div>
+      <div>
+        <div class="value">{{ stats.total_navettes }}</div>
+        <div class="label">Total navettes</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="stat-card">
+      <div class="icon" style="background:#f0fdf4">
+        <i class="bi bi-check-circle-fill" style="color:#16a34a"></i>
+      </div>
+      <div>
+        <div class="value" style="color:#16a34a">{{ stats.en_service }}</div>
+        <div class="label">En service</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="stat-card">
+      <div class="icon" style="background:#fef9c3">
+        <i class="bi bi-signpost-split-fill" style="color:#d97706"></i>
+      </div>
+      <div>
+        <div class="value" style="color:#d97706">{{ stats.total_trajets }}</div>
+        <div class="label">Trajets actifs</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="stat-card">
+      <div class="icon" style="background:#fdf2f8">
+        <i class="bi bi-geo-alt-fill" style="color:#9333ea"></i>
+      </div>
+      <div>
+        <div class="value" style="color:#9333ea">{{ stats.total_arrets }}</div>
+        <div class="label">Arrêts</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- NAVETTES ACTIVES -->
+  <div class="col-lg-8">
+    <div class="table-card">
+      <div class="d-flex align-items-center justify-content-between p-3" style="border-bottom:1px solid #f1f5f9">
+        <h6 class="fw-semibold mb-0">Navettes en temps réel</h6>
+        <a href="{% url 'carte' %}" class="btn btn-sm btn-outline-primary">
+          <i class="bi bi-map"></i> Voir carte
+        </a>
+      </div>
+      <table class="table table-hover">
+        <thead>
+          <tr>
+            <th>Navette</th>
+            <th>Trajet</th>
+            <th>Statut</th>
+            <th>Capacité</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for navette in navettes|slice:":8" %}
+          <tr>
+            <td>
+              <div class="fw-semibold" style="font-size:.875rem">{{ navette.immatriculation }}</div>
+              <div class="text-muted" style="font-size:.75rem">{{ navette.modele }}</div>
+            </td>
+            <td>
+              {% if navette.trajet %}
+              <span style="font-size:.82rem">{{ navette.trajet.nom }}</span>
+              {% else %}
+              <span class="text-muted" style="font-size:.82rem">—</span>
+              {% endif %}
+            </td>
+            <td>
+              <span class="badge badge-{{ navette.statut }} rounded-pill px-2 py-1" style="font-size:.75rem">
+                {{ navette.get_statut_display }}
+              </span>
+            </td>
+            <td style="font-size:.82rem">{{ navette.capacite }} places</td>
+            <td>
+              <a href="{% url 'detail_navette' navette.pk %}" class="btn btn-sm btn-light">
+                <i class="bi bi-arrow-right"></i>
+              </a>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="5" class="text-center text-muted py-4">Aucune navette enregistrée</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% if navettes|length > 8 %}
+      <div class="text-center p-3">
+        <a href="{% url 'liste_navettes' %}" class="text-primary" style="font-size:.85rem">
+          Voir toutes les navettes <i class="bi bi-arrow-right"></i>
+        </a>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- SIDEBAR DROITE -->
+  <div class="col-lg-4">
+    <!-- NOTIFICATIONS -->
+    <div class="table-card mb-3">
+      <div class="d-flex align-items-center justify-content-between p-3" style="border-bottom:1px solid #f1f5f9">
+        <h6 class="fw-semibold mb-0">Notifications récentes</h6>
+        <a href="{% url 'notifications' %}" style="font-size:.8rem;color:#2563eb">Tout voir</a>
+      </div>
+      <div style="max-height:220px;overflow-y:auto">
+        {% for notif in notifications %}
+        <div class="p-3" style="border-bottom:1px solid #f8fafc">
+          <div class="d-flex gap-2 align-items-start">
+            <span class="mt-1" style="font-size:.8rem">
+              {% if notif.type_notification == 'retard' %}<i class="bi bi-clock text-warning"></i>
+              {% elif notif.type_notification == 'alerte' %}<i class="bi bi-exclamation-triangle text-danger"></i>
+              {% else %}<i class="bi bi-info-circle text-primary"></i>{% endif %}
+            </span>
+            <div>
+              <div style="font-size:.82rem;font-weight:600">{{ notif.titre }}</div>
+              <div class="text-muted" style="font-size:.75rem">{{ notif.created_at|timesince }} ago</div>
+            </div>
+          </div>
+        </div>
+        {% empty %}
+        <div class="text-center text-muted p-4" style="font-size:.85rem">Aucune notification</div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- HORAIRES DU JOUR -->
+    <div class="table-card">
+      <div class="p-3" style="border-bottom:1px solid #f1f5f9">
+        <h6 class="fw-semibold mb-0">Prochains départs</h6>
+      </div>
+      <div>
+        {% for h in horaires %}
+        <div class="d-flex align-items-center justify-content-between p-3" style="border-bottom:1px solid #f8fafc">
+          <div>
+            <div style="font-size:.82rem;font-weight:600">{{ h.trajet.nom }}</div>
+            <div class="text-muted" style="font-size:.75rem">{{ h.navette.immatriculation }}</div>
+          </div>
+          <span class="badge" style="background:#eff6ff;color:#1d4ed8;font-size:.75rem">
+            {{ h.heure_depart|time:"H:i" }}
+          </span>
+        </div>
+        {% empty %}
+        <div class="text-center text-muted p-4" style="font-size:.85rem">Aucun horaire</div>
+        {% endfor %}
+      </div>
+      <div class="p-3 text-center">
+        <a href="{% url 'horaires' %}" style="font-size:.82rem;color:#2563eb">
+          Voir tous les horaires <i class="bi bi-arrow-right"></i>
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MINI CARTE PREVIEW -->
+<div class="mt-4">
+  <div class="table-card" style="overflow:hidden">
+    <div class="d-flex align-items-center justify-content-between p-3" style="border-bottom:1px solid #f1f5f9">
+      <h6 class="fw-semibold mb-0"><i class="bi bi-map text-primary"></i> Aperçu carte</h6>
+      <a href="{% url 'carte' %}" class="btn btn-sm btn-primary">
+        <i class="bi bi-fullscreen"></i> Plein écran
+      </a>
+    </div>
+    <div id="mini-map" style="height:280px"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const miniMap = L.map('mini-map', { zoomControl: false, scrollWheelZoom: false })
+  .setView([33.5731, -7.5898], 12);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '© OpenStreetMap'
+}).addTo(miniMap);
+
+// Charger les positions
+async function chargerPositions() {
+  const res = await fetch('/api/positions/');
+  const data = await res.json();
+  data.navettes.forEach(n => {
+    const icon = L.divIcon({
+      html: `<div style="background:#1a56db;color:#fff;border-radius:50%;width:30px;height:30px;
+             display:flex;align-items:center;justify-content:center;font-size:14px;
+             border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.25)">🚌</div>`,
+      iconSize: [30, 30], className: ''
+    });
+    L.marker([n.lat, n.lng], { icon })
+      .addTo(miniMap)
+      .bindPopup(`<strong>${n.immatriculation}</strong><br>${n.trajet || 'N/A'}`);
+  });
+}
+chargerPositions();
+</script>
+{% endblock %}

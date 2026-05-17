@@ -1,0 +1,92 @@
+{% extends 'base.html' %}
+{% block title %}Horaires{% endblock %}
+{% block breadcrumb %}Horaires{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center justify-content-between mb-4">
+  <h2 class="fw-bold mb-0">Horaires des navettes</h2>
+</div>
+
+<!-- Filtres -->
+<div class="table-card p-3 mb-4">
+  <form method="get" class="row g-2 align-items-end">
+    <div class="col-md-5">
+      <label class="form-label" style="font-size:.78rem;font-weight:600;color:#64748b">TRAJET</label>
+      <select name="trajet" class="form-select form-select-sm">
+        <option value="">Tous les trajets</option>
+        {% for t in trajets %}
+        <option value="{{ t.pk }}" {% if t.pk|stringformat:"s" == trajet_selectionne %}selected{% endif %}>
+          {{ t.nom }}
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-4">
+      <label class="form-label" style="font-size:.78rem;font-weight:600;color:#64748b">JOUR</label>
+      <select name="jour" class="form-select form-select-sm">
+        <option value="">Tous les jours</option>
+        {% for val, label in jours %}
+        <option value="{{ val }}" {% if val == jour_selectionne %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <button type="submit" class="btn btn-primary btn-sm w-100">
+        <i class="bi bi-filter"></i> Filtrer
+      </button>
+    </div>
+  </form>
+</div>
+
+<div class="table-card">
+  <table class="table table-hover">
+    <thead>
+      <tr>
+        <th>Trajet</th>
+        <th>Navette</th>
+        <th>Jour</th>
+        <th>Départ</th>
+        <th>Statut</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for h in horaires %}
+      <tr>
+        <td>
+          <div class="fw-semibold" style="font-size:.875rem">{{ h.trajet.nom }}</div>
+          <div class="text-muted" style="font-size:.75rem">{{ h.trajet.duree_estimee }} min · {{ h.trajet.distance_km }} km</div>
+        </td>
+        <td>
+          <span style="font-size:.82rem">{{ h.navette.immatriculation }}</span><br>
+          <span class="text-muted" style="font-size:.75rem">{{ h.navette.modele }}</span>
+        </td>
+        <td style="font-size:.85rem">{{ h.get_jour_display }}</td>
+        <td>
+          <span class="badge" style="background:#eff6ff;color:#1d4ed8;font-size:.82rem">
+            {{ h.heure_depart|time:"H:i" }}
+          </span>
+        </td>
+        <td>
+          {% if h.actif %}
+          <span class="badge" style="background:#dcfce7;color:#15803d;font-size:.75rem">Actif</span>
+          {% else %}
+          <span class="badge" style="background:#f1f5f9;color:#64748b;font-size:.75rem">Inactif</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="5" class="text-center py-5 text-muted">
+          <i class="bi bi-clock text-secondary" style="font-size:2rem;display:block;margin-bottom:.5rem"></i>
+          {% if user.role == 'etudiant' and not user.current_navette %}
+            Vous n'avez aucun horaire car aucune navette ne vous est encore assignée. Veuillez contacter l'administration.
+          {% else %}
+            Aucun horaire trouvé
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% block title %}{{ trajet.nom }}{% endblock %}
+{% block breadcrumb %}<a href="{% url 'liste_trajets' %}">Trajets</a> / {{ trajet.nom }}{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+  <div class="d-flex justify-content-between align-items-center">
+    <div>
+      <h2 class="fw-bold mb-1">{{ trajet.nom }}</h2>
+      <p class="text-muted mb-0" style="font-size:.85rem">Détails du trajet et arrêts</p>
+    </div>
+    {% if user.is_admin %}
+    <a href="{% url 'modifier_trajet' trajet.pk %}" class="btn btn-primary btn-sm">
+      <i class="bi bi-pencil"></i> Modifier
+    </a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="table-card mb-4 p-3">
+  <h4 class="mb-3">Arrêts ordonnés</h4>
+  {% if arrets_ordonnes %}
+  <ol class="ps-3">
+    {% for item in arrets_ordonnes %}
+    <li>{{ item.ordre }}. {{ item.arret.nom }}</li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <p class="text-muted">Aucun arrêt associé.</p>
+  {% endif %}
+</div>
+
+<div class="table-card p-3">
+  <h4 class="mb-3">Horaires</h4>
+  {% if horaires %}
+  <ul class="list-group">
+    {% for horaire in horaires %}
+    <li class="list-group-item d-flex justify-content-between align-items-center">
+      <span>{{ horaire.jour }} - {{ horaire.heure_depart|time:"H:i" }}</span>
+      <span class="badge bg-primary rounded-pill">{{ horaire.navette.immatriculation }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="text-muted">Aucun horaire actif.</p>
+  {% endif %}
+</div>
+{% endblock %}

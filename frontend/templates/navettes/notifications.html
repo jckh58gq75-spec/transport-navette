@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% block title %}Notifications{% endblock %}
+{% block breadcrumb %}Notifications{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center justify-content-between mb-4">
+  <div>
+    <h2 class="fw-bold mb-0" style="color:#0f172a">Notifications</h2>
+    <p class="text-muted mb-0" style="font-size:.85rem">{{ notifications|length }} notification(s)</p>
+  </div>
+</div>
+
+<div class="table-card">
+  <div class="list-group">
+    {% for notif in notifications %}
+    <div class="list-group-item">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <div>
+          <h5 class="mb-1">{{ notif.titre }}</h5>
+          <p class="mb-1 text-muted" style="font-size:.85rem">{{ notif.created_at|date:'d/m/Y H:i' }}</p>
+        </div>
+        <span class="badge rounded-pill {% if notif.type_notification == 'retard' %}bg-warning{% elif notif.type_notification == 'alerte' %}bg-danger{% else %}bg-primary{% endif %}">
+          {{ notif.get_type_notification_display }}
+        </span>
+      </div>
+      <p class="mb-0">{{ notif.message }}</p>
+    </div>
+    {% empty %}
+    <div class="text-center py-5 text-muted">
+      Aucune notification
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

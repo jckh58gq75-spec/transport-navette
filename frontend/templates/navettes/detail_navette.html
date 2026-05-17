@@ -1,0 +1,160 @@
+{% extends 'base.html' %}
+{% load l10n %}
+{% block title %}{{ navette.immatriculation }}{% endblock %}
+{% block breadcrumb %}<a href="{% url 'liste_navettes' %}">Navettes</a> / {{ navette.immatriculation }}{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center justify-content-between mb-4">
+  <div>
+    <h2 class="fw-bold mb-0">{{ navette.immatriculation }}</h2>
+    <p class="text-muted mb-0" style="font-size:.85rem">{{ navette.modele }}</p>
+  </div>
+  <div class="d-flex gap-2">
+    {% if user.is_admin %}
+    <a href="{% url 'modifier_navette' navette.pk %}" class="btn btn-outline-primary btn-sm">
+      <i class="bi bi-pencil"></i> Modifier
+    </a>
+    <a href="{% url 'supprimer_navette' navette.pk %}" class="btn btn-outline-danger btn-sm">
+      <i class="bi bi-trash"></i>
+    </a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-md-4">
+    <div class="table-card p-3">
+      <h6 class="fw-semibold mb-3" style="font-size:.82rem;color:#64748b;text-transform:uppercase">Informations</h6>
+      
+      <div class="mb-3 text-center">
+        <span class="badge badge-{{ navette.statut }} px-3 py-2" style="font-size:.85rem;border-radius:20px">
+          {{ navette.get_statut_display }}
+        </span>
+      </div>
+      
+      <table style="font-size:.85rem;width:100%">
+        <tr><td style="color:#64748b;padding:.4rem 0">Modèle</td><td>{{ navette.modele }}</td></tr>
+        <tr><td style="color:#64748b;padding:.4rem 0">Capacité</td><td>{{ navette.capacite }} places</td></tr>
+        <tr><td style="color:#64748b;padding:.4rem 0">Trajet</td><td>{{ navette.trajet|default:"—" }}</td></tr>
+        <tr><td style="color:#64748b;padding:.4rem 0">Conducteur</td><td>{{ navette.conducteur|default:"—" }}</td></tr>
+        <tr><td style="color:#64748b;padding:.4rem 0">Vitesse</td><td>{{ navette.vitesse_kmh|floatformat:1 }} km/h</td></tr>
+        <tr><td style="color:#64748b;padding:.4rem 0">MAJ</td><td style="font-size:.78rem">{{ navette.derniere_mise_a_jour|timesince }}</td></tr>
+      </table>
+      
+      {% if user.is_admin %}
+      <hr>
+      <h6 style="font-size:.78rem;font-weight:600;color:#64748b;margin-bottom:.5rem">CHANGER STATUT</h6>
+      <div class="d-grid gap-1">
+        {% for val, label in navette.STATUTS %}
+        <button class="btn btn-sm {% if val == navette.statut %}btn-primary{% else %}btn-light{% endif %}"
+                onclick="changerStatut({{ navette.pk }}, '{{ val }}')">
+          {{ label }}
+        </button>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  
+  <div class="col-md-8">
+    <!-- Mini carte -->
+    <div class="table-card mb-3" style="overflow:hidden">
+      <div class="p-3 pb-0">
+        <h6 class="fw-semibold" style="font-size:.85rem">
+          <i class="bi bi-geo-alt-fill text-primary"></i> Position GPS
+        </h6>
+      </div>
+      <div id="navette-map" style="height:240px"></div>
+    </div>
+    
+    <!-- Horaires -->
+    {% if horaires %}
+    <div class="table-card mb-3">
+      <div class="p-3 pb-0">
+        <h6 class="fw-semibold" style="font-size:.85rem">
+          <i class="bi bi-clock text-primary"></i> Horaires
+        </h6>
+      </div>
+      <table class="table table-sm" style="font-size:.82rem">
+        <thead><tr><th>Trajet</th><th>Jour</th><th>Départ</th></tr></thead>
+        <tbody>
+          {% for h in horaires %}
+          <tr>
+            <td>{{ h.trajet.nom }}</td>
+            <td>{{ h.get_jour_display }}</td>
+            <td>{{ h.heure_depart|time:"H:i" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+    
+    <!-- Notifications -->
+    <div class="table-card">
+      <div class="p-3 pb-0">
+        <h6 class="fw-semibold" style="font-size:.85rem">
+          <i class="bi bi-bell text-primary"></i> Notifications récentes
+        </h6>
+      </div>
+      {% for notif in notifications %}
+      <div class="p-3" style="border-bottom:1px solid #f1f5f9;font-size:.82rem">
+        <div class="d-flex gap-2">
+          {% if notif.type_notification == 'retard' %}
+          <i class="bi bi-clock-history text-warning mt-1"></i>
+          {% elif notif.type_notification == 'alerte' %}
+          <i class="bi bi-exclamation-triangle text-danger mt-1"></i>
+          {% else %}
+          <i class="bi bi-info-circle text-info mt-1"></i>
+          {% endif %}
+          <div>
+            <div class="fw-semibold">{{ notif.titre }}</div>
+            <div class="text-muted" style="font-size:.75rem">{{ notif.message }}</div>
+            <div style="color:#94a3b8;font-size:.72rem;margin-top:.2rem">{{ notif.created_at|timesince }}</div>
+          </div>
+        </div>
+      </div>
+      {% empty %}
+      <div class="text-center text-muted p-4" style="font-size:.82rem">Aucune notification</div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const map = L.map('navette-map').setView([{{ navette.latitude|unlocalize }}, {{ navette.longitude|unlocalize }}], 15);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+const icon = L.divIcon({
+  html: `<div style="background:#1a56db;color:#fff;border-radius:50%;width:36px;height:36px;
+         display:flex;align-items:center;justify-content:center;font-size:1.2rem;
+         border:2px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.3)">🚌</div>`,
+  iconSize: [36,36], iconAnchor: [18,18], className: ''
+});
+const marker = L.marker([{{ navette.latitude|unlocalize }}, {{ navette.longitude|unlocalize }}], {icon})
+  .addTo(map).bindPopup('{{ navette.immatriculation }}').openPopup();
+
+// Mise à jour position en temps réel
+setInterval(async () => {
+  const res = await fetch('/api/positions/');
+  const data = await res.json();
+  const n = data.navettes.find(x => x.id === {{ navette.pk }});
+  if (n) marker.setLatLng([n.lat, n.lng]);
+}, 2000);
+
+function getCookie(name) {
+  const v = document.cookie.match('(^|;) ?' + name + '=([^;]*)(;|$)');
+  return v ? v[2] : null;
+}
+
+async function changerStatut(pk, statut) {
+  const res = await fetch(`/navettes/${pk}/statut/`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken')},
+    body: JSON.stringify({statut})
+  });
+  if ((await res.json()).success) location.reload();
+}
+</script>
+{% endblock %}

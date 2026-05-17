@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block title %}{{ titre }}{% endblock %}
+{% block breadcrumb %}<a href="{% url 'liste_trajets' %}">Trajets</a> / {{ titre }}{% endblock %}
+
+{% block content %}
+<div class="table-card p-4">
+  <h2 class="fw-bold mb-3">{{ titre }}</h2>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit" class="btn btn-primary">Enregistrer</button>
+  </form>
+</div>
+{% endblock %}

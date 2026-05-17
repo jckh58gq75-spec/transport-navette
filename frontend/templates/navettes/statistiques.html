@@ -1,0 +1,347 @@
+{% extends 'base.html' %}
+{% block title %}Cockpit Analytique — Statistiques Réseau{% endblock %}
+{% block breadcrumb %}Statistiques globales{% endblock %}
+
+{% block extra_css %}
+<style>
+  .card-metric {
+    border-radius: 16px;
+    border: none;
+    background: #fff;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+  .card-metric:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+  }
+  .stat-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+  }
+  .chart-container {
+    background: #fff;
+    border-radius: 16px;
+    border: none;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+    padding: 1.5rem;
+    height: 100%;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center justify-content-between mb-4">
+  <div>
+    <h2 class="fw-bold mb-1" style="color:#0f172a">Cockpit Analytique</h2>
+    <p class="text-muted mb-0" style="font-size:.85rem">Visualisez en temps réel l'état du réseau, la démographie des utilisateurs et les performances de la flotte.</p>
+  </div>
+  <button onclick="window.print()" class="btn btn-outline-primary btn-sm d-flex align-items-center gap-2" style="border-radius: 10px;">
+    <i class="bi bi-printer"></i> Imprimer le rapport
+  </button>
+</div>
+
+<!-- 1. KPI Cards Row -->
+<div class="row g-4 mb-4">
+  <!-- Card Students -->
+  <div class="col-6 col-lg-3">
+    <div class="card card-metric">
+      <div class="card-body p-4 d-flex align-items-center gap-3">
+        <div class="stat-icon bg-primary bg-opacity-10 text-primary">
+          <i class="bi bi-mortarboard-fill"></i>
+        </div>
+        <div>
+          <div class="text-muted uppercase fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.05em;">Étudiants</div>
+          <div class="fw-bold fs-3 text-dark mb-0">{{ stats.total_etudiants }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- Card Parents -->
+  <div class="col-6 col-lg-3">
+    <div class="card card-metric">
+      <div class="card-body p-4 d-flex align-items-center gap-3">
+        <div class="stat-icon bg-info bg-opacity-10 text-info">
+          <i class="bi bi-people-fill"></i>
+        </div>
+        <div>
+          <div class="text-muted uppercase fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.05em;">Parents</div>
+          <div class="fw-bold fs-3 text-dark mb-0">{{ stats.total_parents }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Card Drivers -->
+  <div class="col-6 col-lg-3">
+    <div class="card card-metric">
+      <div class="card-body p-4 d-flex align-items-center gap-3">
+        <div class="stat-icon bg-warning bg-opacity-10 text-warning">
+          <i class="bi bi-person-badge-fill"></i>
+        </div>
+        <div>
+          <div class="text-muted uppercase fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.05em;">Chauffeurs</div>
+          <div class="fw-bold fs-3 text-dark mb-0">{{ stats.total_chauffeurs }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Card Shuttles -->
+  <div class="col-6 col-lg-3">
+    <div class="card card-metric">
+      <div class="card-body p-4 d-flex align-items-center gap-3">
+        <div class="stat-icon bg-success bg-opacity-10 text-success">
+          <i class="bi bi-bus-front-fill"></i>
+        </div>
+        <div>
+          <div class="text-muted uppercase fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.05em;">Navettes</div>
+          <div class="fw-bold fs-3 text-dark mb-0">{{ stats.total_navettes }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 2. Diagrams Row -->
+<div class="row g-4 mb-4">
+  <!-- Chart 1: User Demographics -->
+  <div class="col-lg-6">
+    <div class="chart-container">
+      <h6 class="fw-bold text-dark mb-3"><i class="bi bi-pie-chart-fill text-primary me-2"></i> Répartition Démographique des Utilisateurs</h6>
+      <div style="height: 300px; position: relative;">
+        <canvas id="usersChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Chart 2: Shuttle Fleet Status -->
+  <div class="col-lg-6">
+    <div class="chart-container">
+      <h6 class="fw-bold text-dark mb-3"><i class="bi bi-bar-chart-fill text-primary me-2"></i> État Opérationnel de la Flotte</h6>
+      <div style="height: 300px; position: relative;">
+        <canvas id="fleetChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- Chart 3: Account Status -->
+  <div class="col-lg-4">
+    <div class="chart-container">
+      <h6 class="fw-bold text-dark mb-3"><i class="bi bi-shield-check text-primary me-2"></i> Statut d'Activité des Comptes</h6>
+      <div style="height: 240px; position: relative;">
+        <canvas id="accountsChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Detailed Metric Table -->
+  <div class="col-lg-8">
+    <div class="chart-container" style="overflow: hidden;">
+      <h6 class="fw-bold text-dark mb-4"><i class="bi bi-table text-primary me-2"></i> Résumé Analytique du Réseau</h6>
+      <table class="table table-hover table-borderless align-middle mb-0">
+        <thead>
+          <tr style="border-bottom: 2px solid #f1f5f9; color: #64748b; font-size: 0.8rem; font-weight: 600;">
+            <th>Indicateur</th>
+            <th>Valeur Actuelle</th>
+            <th>Tendance / État</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="fw-semibold">Lignes & Trajets actifs</td>
+            <td><span class="badge bg-primary bg-opacity-10 text-primary py-2 px-3 fw-bold">{{ stats.trajets_actifs }}</span></td>
+            <td><span class="text-success small"><i class="bi bi-arrow-up-right me-1"></i> Opérationnel</span></td>
+          </tr>
+          <tr>
+            <td class="fw-semibold">Points d'Arrêts universitaires</td>
+            <td><span class="badge bg-secondary bg-opacity-10 text-secondary py-2 px-3 fw-bold">{{ stats.total_arrets }}</span></td>
+            <td><span class="text-muted small">Cartographiés</span></td>
+          </tr>
+          <tr>
+            <td class="fw-semibold">Demandes d'inscription en attente</td>
+            <td>
+              {% if stats.notifications_non_lues > 0 %}
+                <span class="badge bg-danger bg-opacity-10 text-danger py-2 px-3 fw-bold">{{ stats.notifications_non_lues }}</span>
+              {% else %}
+                <span class="badge bg-light text-muted border py-2 px-3 fw-bold">0</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if stats.notifications_non_lues > 0 %}
+                <span class="text-danger small"><i class="bi bi-exclamation-triangle-fill me-1"></i> Requiert attention</span>
+              {% else %}
+                <span class="text-success small"><i class="bi bi-check-circle-fill me-1"></i> À jour</span>
+              {% endif %}
+            </td>
+          </tr>
+          <tr>
+            <td class="fw-semibold">Administrateurs système</td>
+            <td><span class="badge bg-dark bg-opacity-10 text-dark py-2 px-3 fw-bold">{{ stats.total_admins }}</span></td>
+            <td><span class="text-muted small">Gardiens du système</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<!-- Loading Chart.js CDN -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function() {
+    // Colors Config
+    const colors = {
+      blue: '#3b82f6',
+      purple: '#8b5cf6',
+      amber: '#f59e0b',
+      emerald: '#10b981',
+      rose: '#ef4444',
+      slate: '#64748b',
+      indigo: '#6366f1'
+    };
+
+    // 1. User Demographics Chart (Doughnut)
+    const ctxUsers = document.getElementById('usersChart').getContext('2d');
+    new Chart(ctxUsers, {
+      type: 'doughnut',
+      data: {
+        labels: ['Étudiants', 'Parents', 'Chauffeurs', 'Admins'],
+        datasets: [{
+          data: [
+            {{ stats.total_etudiants }},
+            {{ stats.total_parents }},
+            {{ stats.total_chauffeurs }},
+            {{ stats.total_admins }}
+          ],
+          backgroundColor: [colors.blue, colors.purple, colors.amber, colors.slate],
+          borderWidth: 4,
+          borderColor: '#ffffff',
+          hoverOffset: 12
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            position: 'bottom',
+            labels: {
+              usePointStyle: true,
+              pointStyle: 'circle',
+              padding: 20,
+              font: {
+                family: 'Segoe UI',
+                size: 12,
+                weight: '600'
+              }
+            }
+          }
+        },
+        cutout: '65%'
+      }
+    });
+
+    // 2. Shuttle Fleet Operational Status (Bar Chart)
+    const ctxFleet = document.getElementById('fleetChart').getContext('2d');
+    new Chart(ctxFleet, {
+      type: 'bar',
+      data: {
+        labels: ['En service', 'À l\'arrêt', 'Maintenance', 'Hors service'],
+        datasets: [{
+          label: 'Nombre de navettes',
+          data: [
+            {{ stats.en_service }},
+            {{ stats.total_navettes|default:0 }} - {{ stats.en_service }} - {{ stats.maintenance }} - {{ stats.hors_service }},
+            {{ stats.maintenance }},
+            {{ stats.hors_service }}
+          ],
+          backgroundColor: [colors.emerald, colors.amber, colors.purple, colors.rose],
+          borderRadius: 8,
+          borderWidth: 0,
+          barThickness: 32
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            display: false
+          }
+        },
+        scales: {
+          y: {
+            beginAtZero: true,
+            ticks: {
+              stepSize: 1,
+              font: {
+                family: 'Segoe UI',
+                weight: '600'
+              }
+            },
+            grid: {
+              color: '#f1f5f9'
+            }
+          },
+          x: {
+            ticks: {
+              font: {
+                family: 'Segoe UI',
+                weight: '600'
+              }
+            },
+            grid: {
+              display: false
+            }
+          }
+        }
+      }
+    });
+
+    // 3. Accounts Status Chart (Pie)
+    const ctxAccounts = document.getElementById('accountsChart').getContext('2d');
+    new Chart(ctxAccounts, {
+      type: 'pie',
+      data: {
+        labels: ['Actifs', 'Suspendus'],
+        datasets: [{
+          data: [{{ stats.active_users }}, {{ stats.inactive_users }}],
+          backgroundColor: [colors.emerald, colors.rose],
+          borderWidth: 3,
+          borderColor: '#ffffff'
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            position: 'bottom',
+            labels: {
+              usePointStyle: true,
+              pointStyle: 'circle',
+              padding: 15,
+              font: {
+                family: 'Segoe UI',
+                size: 11,
+                weight: '600'
+              }
+            }
+          }
+        }
+      }
+    });
+  });
+</script>
+{% endblock %}

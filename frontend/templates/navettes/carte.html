@@ -1,0 +1,266 @@
+{% extends 'base.html' %}
+{% block title %}Carte en direct{% endblock %}
+{% block breadcrumb %}Carte en direct{% endblock %}
+
+{% block extra_css %}
+<style>
+  .page-content { padding: 0 !important; height: calc(100vh - 60px); display: flex; flex-direction: column; }
+  #map { flex: 1; }
+  #info-panel {
+    position: absolute; top: 80px; right: 20px; z-index: 1000;
+    background: #fff; border-radius: 12px; padding: 1rem;
+    min-width: 240px; box-shadow: 0 4px 20px rgba(0,0,0,.12);
+    border: 1px solid #e2e8f0; max-height: calc(100vh - 120px); overflow-y: auto;
+  }
+  #connexion-badge {
+    position: absolute; bottom: 30px; left: 50%;
+    transform: translateX(-50%); z-index: 1000;
+    background: #fff; border-radius: 20px;
+    padding: .4rem 1rem; box-shadow: 0 2px 12px rgba(0,0,0,.15);
+    font-size: .8rem; display: flex; align-items: center; gap: .5rem;
+  }
+  .live-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #16a34a; animation: pulse 1.5s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: .6; transform: scale(1.3); }
+  }
+  .navette-item {
+    padding: .5rem .75rem; border-radius: 8px; margin-bottom: .4rem;
+    cursor: pointer; border: 1px solid #f1f5f9; transition: all .15s;
+  }
+  .navette-item:hover { background: #f8fafc; border-color: #93c5fd; }
+  .navette-item.selected { background: #eff6ff; border-color: #3b82f6; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div id="map"></div>
+
+<!-- Panneau latéral -->
+<div id="info-panel">
+  <div class="d-flex align-items-center justify-content-between mb-3">
+    <h6 class="fw-bold mb-0" style="font-size:.85rem">
+      <i class="bi bi-bus-front-fill text-primary"></i> Navettes actives
+    </h6>
+    <span id="nb-navettes" class="badge" style="background:#eff6ff;color:#1d4ed8">0</span>
+  </div>
+  <div id="navettes-liste">
+    <div class="text-center text-muted py-3" style="font-size:.8rem">
+      <div class="spinner-border spinner-border-sm"></div><br>Connexion...
+    </div>
+  </div>
+  
+  <hr style="margin:.75rem 0">
+  
+  <div id="navette-detail" style="display:none">
+    <h6 class="fw-semibold mb-2" style="font-size:.8rem;color:#64748b">DÉTAIL</h6>
+    <div id="detail-content"></div>
+  </div>
+  
+  <!-- Filtres trajets -->
+  {% if trajets %}
+  <hr style="margin:.75rem 0">
+  <div style="font-size:.75rem;font-weight:600;color:#64748b;margin-bottom:.5rem">FILTRER PAR TRAJET</div>
+  <select class="form-select form-select-sm" id="filtre-trajet" onchange="filtrerTrajet(this.value)">
+    <option value="">Tous les trajets</option>
+    {% for trajet in trajets %}
+    <option value="{{ trajet.nom }}">{{ trajet.nom }}</option>
+    {% endfor %}
+  </select>
+  {% endif %}
+</div>
+
+<!-- Badge connexion WebSocket -->
+<div id="connexion-badge">
+  <div class="live-dot" id="status-dot" style="background:#f59e0b"></div>
+  <span id="status-text">Connexion...</span>
+  <span id="update-time" style="color:#94a3b8"></span>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const markers = {};
+let selectedId = null;
+let filtreTrajet = '';
+
+// --- CARTE ---
+const map = L.map('map').setView([33.5731, -7.5898], 13);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '© <a href="https://openstreetmap.org">OpenStreetMap</a>'
+}).addTo(map);
+
+function creerIcone(immat, selected = false) {
+  const bg = selected ? '#1240ad' : '#1a56db';
+  return L.divIcon({
+    html: `<div style="background:${bg};color:#fff;border-radius:50% 50% 50% 0;
+           width:36px;height:36px;display:flex;align-items:center;
+           justify-content:center;font-size:1rem;border:2px solid #fff;
+           box-shadow:0 3px 10px rgba(0,0,0,.3);transform:rotate(-45deg)">
+           <span style="transform:rotate(45deg)">🚌</span></div>`,
+    iconSize: [36, 36], iconAnchor: [18, 36], className: ''
+  });
+}
+
+function mettreAJourMarker(n) {
+  if (filtreTrajet && n.trajet !== filtreTrajet) {
+    if (markers[n.id]) { map.removeLayer(markers[n.id]); delete markers[n.id]; }
+    return;
+  }
+  
+  const popup = `
+    <div style="min-width:180px">
+      <div style="font-weight:700;font-size:.9rem;margin-bottom:.5rem">🚌 ${n.immatriculation}</div>
+      <table style="font-size:.8rem;width:100%">
+        <tr><td style="color:#64748b">Trajet</td><td>${n.trajet || '—'}</td></tr>
+        <tr><td style="color:#64748b">Vitesse</td><td>${n.vitesse} km/h</td></tr>
+        <tr><td style="color:#64748b">Cap</td><td>${n.cap}°</td></tr>
+        <tr><td style="color:#64748b">Capacité</td><td>${n.capacite} places</td></tr>
+      </table>
+      <a href="/navettes/${n.id}/" style="font-size:.78rem;color:#1a56db;display:block;margin-top:.5rem">
+        Voir détails →
+      </a>
+    </div>`;
+  
+  if (markers[n.id]) {
+    markers[n.id].setLatLng([n.lat, n.lng]);
+    markers[n.id].setPopupContent(popup);
+  } else {
+    markers[n.id] = L.marker([n.lat, n.lng], { icon: creerIcone(n.immatriculation) })
+      .addTo(map)
+      .bindPopup(popup);
+    markers[n.id].on('click', () => selectionnerNavette(n));
+  }
+}
+
+function selectionnerNavette(n) {
+  selectedId = n.id;
+  document.querySelectorAll('.navette-item').forEach(el => el.classList.remove('selected'));
+  const el = document.getElementById(`nav-${n.id}`);
+  if (el) el.classList.add('selected');
+  
+  map.flyTo([n.lat, n.lng], 15, { duration: 1 });
+  
+  const detail = document.getElementById('navette-detail');
+  const content = document.getElementById('detail-content');
+  detail.style.display = 'block';
+  content.innerHTML = `
+    <div style="font-size:.8rem">
+      <div class="d-flex justify-content-between mb-1">
+        <span style="color:#64748b">Immat.</span>
+        <strong>${n.immatriculation}</strong>
+      </div>
+      <div class="d-flex justify-content-between mb-1">
+        <span style="color:#64748b">Trajet</span>
+        <span>${n.trajet || '—'}</span>
+      </div>
+      <div class="d-flex justify-content-between mb-1">
+        <span style="color:#64748b">Vitesse</span>
+        <span class="badge" style="background:#dcfce7;color:#15803d">${n.vitesse} km/h</span>
+      </div>
+      <div class="d-flex justify-content-between mb-1">
+        <span style="color:#64748b">Position</span>
+        <span>${n.lat.toFixed(4)}, ${n.lng.toFixed(4)}</span>
+      </div>
+    </div>
+    <a href="/navettes/${n.id}/" class="btn btn-sm btn-primary w-100 mt-2">
+      Voir la fiche <i class="bi bi-arrow-right"></i>
+    </a>`;
+}
+
+function filtrerTrajet(val) {
+  filtreTrajet = val;
+  Object.keys(markers).forEach(id => {
+    map.removeLayer(markers[id]);
+    delete markers[id];
+  });
+}
+
+function mettreAJourListe(navettes) {
+  const liste = document.getElementById('navettes-liste');
+  document.getElementById('nb-navettes').textContent = navettes.length;
+  
+  if (!navettes.length) {
+    liste.innerHTML = '<div class="text-center text-muted py-3" style="font-size:.8rem">Aucune navette active</div>';
+    return;
+  }
+  
+  liste.innerHTML = navettes.map(n => `
+    <div class="navette-item ${n.id === selectedId ? 'selected' : ''}" 
+         id="nav-${n.id}" onclick="selectionnerNavette(${JSON.stringify(n).replace(/"/g, '&quot;')})">
+      <div class="d-flex align-items-center justify-content-between">
+        <div>
+          <div style="font-weight:600;font-size:.8rem">${n.immatriculation}</div>
+          <div style="color:#64748b;font-size:.72rem">${n.trajet || 'N/A'}</div>
+        </div>
+        <span style="font-size:.72rem;color:#16a34a;background:#f0fdf4;padding:2px 6px;border-radius:10px">
+          ${n.vitesse} km/h
+        </span>
+      </div>
+    </div>`).join('');
+}
+
+// --- WEBSOCKET ---
+let ws, wsRetries = 0;
+
+function connecterWS() {
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  ws = new WebSocket(`${proto}://${location.host}/ws/navettes/`);
+  
+  ws.onopen = () => {
+    wsRetries = 0;
+    document.getElementById('status-dot').style.background = '#16a34a';
+    document.getElementById('status-text').textContent = 'En direct';
+  };
+  
+  ws.onmessage = (e) => {
+    const data = JSON.parse(e.data);
+    if (data.type === 'positions') {
+      data.navettes.forEach(n => mettreAJourMarker(n));
+      mettreAJourListe(data.navettes);
+      const h = new Date().toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+      document.getElementById('update-time').textContent = h;
+    }
+  };
+  
+  ws.onclose = () => {
+    document.getElementById('status-dot').style.background = '#ef4444';
+    document.getElementById('status-text').textContent = 'Déconnecté — Reconnexion...';
+    wsRetries++;
+    setTimeout(connecterWS, Math.min(wsRetries * 2000, 10000));
+  };
+}
+
+// Fallback polling si WebSocket non dispo
+async function pollingFallback() {
+  try {
+    const res = await fetch('/api/positions/');
+    const data = await res.json();
+    data.navettes.forEach(n => mettreAJourMarker(n));
+    mettreAJourListe(data.navettes);
+    const h = new Date().toLocaleTimeString('fr-FR');
+    document.getElementById('update-time').textContent = h;
+    document.getElementById('status-dot').style.background = '#f59e0b';
+    document.getElementById('status-text').textContent = 'Polling (3s)';
+  } catch(e) {
+    document.getElementById('status-dot').style.background = '#ef4444';
+  }
+}
+
+// Essayer WebSocket, sinon polling
+try { connecterWS(); } catch(e) { setInterval(pollingFallback, 3000); pollingFallback(); }
+
+// Aussi simuler les mouvements via API
+setInterval(async () => {
+  await fetch('/api/simuler/', { method: 'POST', headers: {'X-CSRFToken': getCookie('csrftoken')} });
+}, 3000);
+
+function getCookie(name) {
+  const v = document.cookie.match('(^|;) ?' + name + '=([^;]*)(;|$)');
+  return v ? v[2] : null;
+}
+</script>
+{% endblock %}

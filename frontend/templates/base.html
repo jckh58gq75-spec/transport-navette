@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}NavShuttle{% endblock %} — Suivi des Navettes</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  {% block extra_css %}{% endblock %}
+  <style>
+    :root {
+      --primary: #1a56db;
+      --primary-dark: #1240ad;
+      --sidebar-w: 260px;
+      --topbar-h: 60px;
+    }
+    body { background: #f0f4fa; font-family: 'Segoe UI', system-ui, sans-serif; }
+    
+    /* SIDEBAR */
+    #sidebar {
+      position: fixed; top: 0; left: 0; height: 100vh;
+      width: var(--sidebar-w); background: #0f172a;
+      display: flex; flex-direction: column; z-index: 100;
+      transition: transform .25s;
+    }
+    #sidebar .brand {
+      padding: 1.25rem 1.5rem;
+      border-bottom: 1px solid rgba(255,255,255,.08);
+    }
+    #sidebar .brand h1 {
+      color: #fff; font-size: 1.2rem; font-weight: 700; margin: 0;
+    }
+    #sidebar .brand span { color: #60a5fa; }
+    .sidebar-nav { padding: 1rem 0; flex: 1; overflow-y: auto; }
+    .sidebar-nav .nav-section {
+      color: #64748b; font-size: .7rem; font-weight: 600;
+      text-transform: uppercase; letter-spacing: .08em;
+      padding: .5rem 1.5rem .25rem;
+    }
+    .sidebar-nav a {
+      display: flex; align-items: center; gap: .75rem;
+      padding: .6rem 1.5rem; color: #94a3b8;
+      text-decoration: none; font-size: .875rem;
+      transition: all .15s; border-left: 3px solid transparent;
+    }
+    .sidebar-nav a:hover, .sidebar-nav a.active {
+      background: rgba(255,255,255,.06);
+      color: #fff; border-left-color: #3b82f6;
+    }
+    .sidebar-nav a i { font-size: 1rem; width: 20px; }
+    .sidebar-footer {
+      padding: 1rem 1.5rem;
+      border-top: 1px solid rgba(255,255,255,.08);
+    }
+    
+    /* TOPBAR */
+    #topbar {
+      position: fixed; top: 0; left: var(--sidebar-w); right: 0;
+      height: var(--topbar-h); background: #fff;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex; align-items: center;
+      padding: 0 1.5rem; gap: 1rem; z-index: 90;
+      box-shadow: 0 1px 3px rgba(0,0,0,.05);
+    }
+    
+    /* MAIN */
+    #main {
+      margin-left: var(--sidebar-w);
+      padding-top: var(--topbar-h);
+      min-height: 100vh;
+    }
+    .page-content { padding: 1.75rem; }
+    
+    /* CARDS */
+    .stat-card {
+      background: #fff; border-radius: 12px;
+      padding: 1.25rem 1.5rem;
+      border: 1px solid #e2e8f0;
+      display: flex; align-items: center; gap: 1rem;
+    }
+    .stat-card .icon {
+      width: 48px; height: 48px; border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.4rem;
+    }
+    .stat-card .value { font-size: 1.75rem; font-weight: 700; color: #0f172a; }
+    .stat-card .label { color: #64748b; font-size: .82rem; }
+    
+    /* BADGES statut */
+    .badge-en_service { background: #dcfce7; color: #15803d; }
+    .badge-a_larret { background: #fef9c3; color: #854d0e; }
+    .badge-hors_service { background: #fee2e2; color: #991b1b; }
+    .badge-maintenance { background: #ede9fe; color: #5b21b6; }
+    
+    /* TABLE */
+    .table-card {
+      background: #fff; border-radius: 12px;
+      border: 1px solid #e2e8f0; overflow: hidden;
+    }
+    .table-card .table { margin: 0; }
+    .table-card .table thead th {
+      background: #f8fafc; font-size: .78rem;
+      text-transform: uppercase; letter-spacing: .05em;
+      color: #64748b; font-weight: 600; border: none;
+      padding: .85rem 1.25rem;
+    }
+    .table-card .table tbody td {
+      padding: .85rem 1.25rem; vertical-align: middle;
+      border-color: #f1f5f9;
+    }
+
+    /* NOTIFICATION DOT */
+    .notif-dot {
+      width: 8px; height: 8px; background: #ef4444;
+      border-radius: 50%; position: absolute; top: 4px; right: 4px;
+    }
+
+    /* Alerts */
+    .alert { border-radius: 10px; border: none; }
+
+    @media (max-width: 768px) {
+      #sidebar { transform: translateX(-100%); }
+      #sidebar.open { transform: translateX(0); }
+      #topbar, #main { left: 0; margin-left: 0; }
+    }
+  </style>
+</head>
+<body>
+
+{% if user.is_authenticated %}
+<!-- SIDEBAR -->
+<nav id="sidebar">
+  <div class="brand">
+    <h1><i class="bi bi-bus-front-fill" style="color:#60a5fa"></i> Nav<span>Shuttle</span></h1>
+    <div style="color:#64748b;font-size:.75rem;margin-top:.25rem">Suivi Universitaire</div>
+  </div>
+  
+  <div class="sidebar-nav">
+    <div class="nav-section">Principal</div>
+    {% if user.role == 'parent' %}
+    <a href="{% url 'parent_dashboard' %}" class="{% if request.resolver_match.url_name == 'parent_dashboard' %}active{% endif %}">
+      <i class="bi bi-people-fill"></i> Espace parent
+    </a>
+    <a href="{% url 'notifications' %}" style="position:relative">
+      <i class="bi bi-bell"></i> Notifications
+    </a>
+    {% else %}
+    <a href="{% url 'dashboard' %}" class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
+      <i class="bi bi-grid-1x2-fill"></i> Tableau de bord
+    </a>
+    <a href="{% url 'carte' %}" class="{% if request.resolver_match.url_name == 'carte' %}active{% endif %}">
+      <i class="bi bi-map-fill"></i> Carte en direct
+    </a>
+    <a href="{% url 'horaires' %}" class="{% if request.resolver_match.url_name == 'horaires' %}active{% endif %}">
+      <i class="bi bi-clock-fill"></i> Horaires
+    </a>
+    
+    {% if user.is_admin %}
+    <div class="nav-section" style="margin-top:.75rem">Gestion</div>
+    <a href="{% url 'liste_navettes' %}" class="{% if 'navette' in request.resolver_match.url_name %}active{% endif %}">
+      <i class="bi bi-bus-front"></i> Navettes
+    </a>
+    <a href="{% url 'liste_trajets' %}" class="{% if 'trajet' in request.resolver_match.url_name %}active{% endif %}">
+      <i class="bi bi-signpost-split"></i> Trajets
+    </a>
+    <a href="{% url 'liste_arrets' %}" class="{% if 'arret' in request.resolver_match.url_name %}active{% endif %}">
+      <i class="bi bi-geo-alt"></i> Arrêts
+    </a>
+    {% endif %}
+    
+    <div class="nav-section" style="margin-top:.75rem">Informations</div>
+    <a href="{% url 'notifications' %}" style="position:relative">
+      <i class="bi bi-bell"></i> Notifications
+    </a>
+    {% if user.is_admin %}
+    <a href="{% url 'admin_users_dashboard' %}" class="{% if request.resolver_match.url_name == 'admin_users_dashboard' and not request.GET.tab %}active{% endif %}">
+      <i class="bi bi-shield-lock-fill"></i> Administration
+    </a>
+    <a href="{% url 'admin_users_dashboard' %}?tab=students" class="{% if request.resolver_match.url_name == 'admin_users_dashboard' and request.GET.tab == 'students' %}active{% endif %}">
+      <i class="bi bi-mortarboard-fill"></i> Étudiants
+    </a>
+    <a href="{% url 'admin_users_dashboard' %}?tab=parents" class="{% if request.resolver_match.url_name == 'admin_users_dashboard' and request.GET.tab == 'parents' %}active{% endif %}">
+      <i class="bi bi-people-fill"></i> Parents
+    </a>
+    <a href="{% url 'admin_users_dashboard' %}?tab=drivers" class="{% if request.resolver_match.url_name == 'admin_users_dashboard' and request.GET.tab == 'drivers' %}active{% endif %}">
+      <i class="bi bi-person-badge-fill"></i> Chauffeurs
+    </a>
+    <a href="{% url 'statistiques' %}" class="{% if request.resolver_match.url_name == 'statistiques' %}active{% endif %}">
+      <i class="bi bi-bar-chart-fill"></i> Statistiques
+    </a>
+    <a href="/admin/" target="_blank">
+      <i class="bi bi-shield-lock"></i> Admin Django
+    </a>
+    {% endif %}
+    {% endif %}
+  
+  <div class="sidebar-footer">
+    <div style="color:#fff;font-size:.82rem;font-weight:600">{{ user.get_full_name|default:user.username }}</div>
+    <div style="color:#64748b;font-size:.75rem">{{ user.get_role_display }}</div>
+    <a href="{% url 'logout' %}" class="btn btn-sm mt-2" style="background:rgba(255,255,255,.1);color:#94a3b8;width:100%">
+      <i class="bi bi-box-arrow-right"></i> Déconnexion
+    </a>
+  </div>
+</nav>
+
+<!-- TOPBAR -->
+<header id="topbar">
+  <button class="btn btn-sm d-md-none" onclick="document.getElementById('sidebar').classList.toggle('open')">
+    <i class="bi bi-list" style="font-size:1.3rem"></i>
+  </button>
+  <div style="flex:1">
+    <span style="color:#64748b;font-size:.9rem">{% block breadcrumb %}Accueil{% endblock %}</span>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    <span class="badge rounded-pill" style="background:#dcfce7;color:#15803d;font-size:.75rem">
+      <i class="bi bi-circle-fill" style="font-size:.4rem"></i> Système opérationnel
+    </span>
+  </div>
+</header>
+
+<!-- MAIN CONTENT -->
+<main id="main">
+  <div class="page-content">
+    {% for msg in messages %}
+    <div class="alert alert-{{ msg.tags }} alert-dismissible fade show" role="alert">
+      {{ msg }} <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    {% endfor %}
+    
+    {% block content %}{% endblock %}
+  </div>
+</main>
+
+{% else %}
+  {% block auth_content %}{% endblock %}
+{% endif %}
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  // Empêche le cache bfcache (notamment sur Safari/iOS) de renvoyer des jetons CSRF périmés
+  window.addEventListener('pageshow', function(event) {
+    if (event.persisted) {
+      window.location.reload();
+    }
+  });
+</script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

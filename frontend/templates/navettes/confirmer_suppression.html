@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block title %}Confirmation{% endblock %}
+{% block breadcrumb %}Confirmation{% endblock %}
+
+{% block content %}
+<div class="table-card p-4 text-center">
+  <h2 class="fw-bold mb-3">Confirmer la suppression</h2>
+  <p class="text-muted mb-4">Voulez-vous vraiment supprimer ce {{ type }} ?</p>
+  <p class="fw-semibold" style="font-size:1.1rem">{{ objet }}</p>
+  <form method="post" class="mt-4">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-danger me-2">Supprimer</button>
+    <a href="javascript:history.back()" class="btn btn-secondary">Annuler</a>
+  </form>
+</div>
+{% endblock %}

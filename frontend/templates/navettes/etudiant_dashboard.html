@@ -1,0 +1,244 @@
+{% extends 'base.html' %}
+{% load l10n %}
+
+{% block title %}Mon Espace Navette — Suivi en direct{% endblock %}
+{% block breadcrumb %}Mon Espace Étudiant{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  {% if navette %}
+    <!-- Left column: Shuttle Info and Stop Timeline -->
+    <div class="col-lg-5">
+      <!-- Welcome Header -->
+      <div class="card border-0 shadow-sm mb-4" style="border-radius: 16px; background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%); color: white;">
+        <div class="card-body p-4">
+          <div class="d-flex align-items-center gap-3">
+            <div class="bg-white bg-opacity-20 rounded-circle d-flex align-items-center justify-content-center" style="width: 50px; height: 50px;">
+              <i class="bi bi-bus-front-fill fs-3"></i>
+            </div>
+            <div>
+              <h5 class="fw-bold mb-0">Ma Navette Active</h5>
+              <p class="small text-sky-100 mb-0" style="opacity: 0.9;">Suivez votre navette et préparez votre embarquement.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Shuttle Information Card -->
+      <div class="card border-0 shadow-sm mb-4" style="border-radius: 16px;">
+        <div class="card-body p-4">
+          <div class="d-flex justify-content-between align-items-start mb-3">
+            <div>
+              <span class="badge badge-{{ navette.statut }} mb-2">{{ navette.get_statut_display }}</span>
+              <h4 class="fw-bold mb-0 text-dark">{{ navette.immatriculation }}</h4>
+              <p class="text-muted small mb-0">{{ navette.modele }}</p>
+            </div>
+            <div class="bg-light p-3 rounded-3 text-center border">
+              <div class="text-muted" style="font-size: 0.65rem; font-weight: 600; text-transform: uppercase;">Capacité</div>
+              <div class="fw-bold text-dark fs-5">{{ navette.capacite }}</div>
+            </div>
+          </div>
+
+          {% if navette.conducteur %}
+            <div class="d-flex align-items-center gap-3 p-3 bg-light rounded-4 border border-light">
+              <div class="bg-white rounded-circle d-flex align-items-center justify-content-center shadow-sm" style="width: 44px; height: 44px; color: #0284c7;">
+                <i class="bi bi-person-fill fs-5"></i>
+              </div>
+              <div>
+                <div class="text-muted" style="font-size: 0.7rem; font-weight: 500;">Conducteur assigné</div>
+                <div class="fw-bold text-dark" style="font-size: 0.9rem;">{{ navette.conducteur.get_full_name|default:navette.conducteur.username }}</div>
+                {% if navette.conducteur.telephone %}
+                  <div class="text-muted small"><i class="bi bi-telephone"></i> {{ navette.conducteur.telephone }}</div>
+                {% endif %}
+              </div>
+            </div>
+          {% endif %}
+
+          <div class="row g-3 mt-2">
+            <div class="col-6">
+              <div class="bg-light p-3 rounded-4 border border-light text-center">
+                <div class="text-muted" style="font-size: 0.7rem;">Vitesse actuelle</div>
+                <div class="fw-bold text-dark fs-4">{{ navette.vitesse_kmh|floatformat:0 }} <span style="font-size: 0.8rem;">km/h</span></div>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="bg-light p-3 rounded-4 border border-light text-center">
+                <div class="text-muted" style="font-size: 0.7rem;">Mise à jour</div>
+                <div class="fw-bold text-dark fs-4">{{ navette.derniere_mise_a_jour|date:"H:i:s" }}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 📅 PLANNING & HORAIRES SECTION -->
+      <div class="card border-0 shadow-sm mb-4" style="border-radius: 16px;">
+        <div class="card-header bg-white border-0 pt-4 px-4 pb-0">
+          <h5 class="fw-bold text-dark mb-0"><i class="bi bi-calendar-week-fill text-sky-600 me-2"></i> Mon Planning de Passage</h5>
+          <p class="text-muted small mb-0">Horaires de passage prévus pour votre ligne cette semaine.</p>
+        </div>
+        <div class="card-body p-4">
+          {% if navette.assigned_horaires %}
+            <div class="d-flex flex-column gap-2">
+              {% for h in navette.assigned_horaires %}
+                <div class="p-3 rounded-4 bg-light border border-light d-flex justify-content-between align-items-center">
+                  <div>
+                    <span class="badge bg-sky-100 text-sky-700 fw-bold mb-1" style="font-size: 0.75rem;">
+                      {{ h.get_jour_display }}
+                    </span>
+                    <h6 class="fw-bold text-dark mb-0" style="font-size: 0.85rem;">{{ h.trajet.nom }}</h6>
+                  </div>
+                  <span class="badge bg-dark text-white px-3 py-2 fw-bold" style="font-size: 0.85rem; border-radius: 8px;">
+                    <i class="bi bi-clock me-1"></i> {{ h.heure_depart|time:"H:i" }}
+                  </span>
+                </div>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="text-center py-3 text-muted">
+              <i class="bi bi-calendar-x fs-2 mb-2 d-block"></i>
+              <small class="fw-semibold">Aucun horaire configuré pour votre navette.</small>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Route Timeline -->
+      {% if navette.trajet %}
+        <div class="card border-0 shadow-sm" style="border-radius: 16px;">
+          <div class="card-header bg-white border-0 pt-4 px-4 pb-0">
+            <h5 class="fw-bold text-dark mb-0"><i class="bi bi-signpost-split-fill text-primary me-2"></i> Itinéraire & Arrêts</h5>
+            <p class="text-muted small mb-0">{{ navette.trajet.nom }}</p>
+          </div>
+          <div class="card-body p-4">
+            <div class="timeline" style="position: relative; padding-left: 24px; border-left: 2px dashed #e2e8f0; margin-left: 12px;">
+              {% for ta in navette.trajet.get_arrets_ordonnes %}
+                <div class="timeline-item mb-4" style="position: relative;">
+                  <div class="timeline-dot" style="position: absolute; left: -35px; top: 2px; width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 4px solid #0284c7; box-shadow: 0 2px 4px rgba(0,0,0,0.1);"></div>
+                  <div class="d-flex justify-content-between align-items-center">
+                    <h6 class="fw-bold text-dark mb-0">{{ ta.arret.nom }}</h6>
+                    <span class="badge bg-light text-primary border" style="font-size: 0.75rem;"><i class="bi bi-clock-fill me-1"></i> {{ ta.heure_passage|time:"H:i" }}</span>
+                  </div>
+                  <p class="text-muted small mb-0 mt-1">{{ ta.arret.description|default:"Aucune description." }}</p>
+                </div>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+      {% endif %}
+    </div>
+
+    <!-- Right column: Interactive Live Tracking Map -->
+    <div class="col-lg-7">
+      <div class="card border-0 shadow-sm h-100" style="border-radius: 16px; overflow: hidden; min-height: 550px;">
+        <div class="card-header bg-white border-0 py-3 d-flex justify-content-between align-items-center">
+          <h5 class="fw-bold text-dark mb-0"><i class="bi bi-map-fill text-primary me-2"></i> Localisation en direct</h5>
+          <span class="badge bg-info-subtle text-info border border-info-subtle d-flex align-items-center gap-1">
+            <span class="spinner-grow spinner-grow-sm" role="status" aria-hidden="true" style="width: 8px; height: 8px;"></span> GPS Actif
+          </span>
+        </div>
+        <div class="card-body p-0 position-relative" style="height: 550px;">
+          <div id="live-map" style="height: 100%; width: 100%;"></div>
+        </div>
+      </div>
+    </div>
+  {% else %}
+    <!-- Case where no shuttle is assigned -->
+    <div class="col-12">
+      <div class="card border-0 shadow-sm text-center p-5" style="border-radius: 20px;">
+        <div class="card-body py-5">
+          <div class="bg-light rounded-circle d-inline-flex align-items-center justify-content-center mb-4" style="width: 90px; height: 90px; color: #64748b;">
+            <i class="bi bi-bus-front-fill display-4"></i>
+          </div>
+          <h3 class="fw-bold text-dark mb-3">Aucune navette active</h3>
+          <p class="text-muted mx-auto" style="max-width: 500px;">Vous n'êtes actuellement assigné à aucune navette en service. Veuillez vérifier plus tard ou contacter l'administration de l'université.</p>
+          <a href="{% url 'horaires' %}" class="btn btn-primary px-4 py-2 border-0 mt-2 shadow-sm" style="border-radius: 10px; background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);">
+            <i class="bi bi-calendar-event me-2"></i> Consulter la grille des horaires
+          </a>
+        </div>
+      </div>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if navette %}
+<script>
+  document.addEventListener("DOMContentLoaded", function() {
+    // Initialisation de la carte sur la position de la navette ou sur Casablanca par défaut
+    const shuttleLat = {{ navette.latitude|unlocalize }};
+    const shuttleLng = {{ navette.longitude|unlocalize }};
+    const map = L.map('live-map').setView([shuttleLat, shuttleLng], 14);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    // Marqueurs d'arrêts
+    const stops = [
+      {% if navette.trajet %}
+        {% for ta in navette.trajet.get_arrets_ordonnes %}
+          {
+            lat: {{ ta.arret.latitude|unlocalize }},
+            lng: {{ ta.arret.longitude|unlocalize }},
+            name: "{{ ta.arret.nom }}",
+            time: "{{ ta.heure_passage|time:'H:i' }}"
+          },
+        {% endfor %}
+      {% endif %}
+    ];
+
+    // Ajouter les marqueurs des arrêts à la carte
+    stops.forEach((stop, index) => {
+      const stopIcon = L.divIcon({
+        html: `<div style="background-color: #fff; color: #0284c7; border-radius: 50%; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border: 2.5px solid #0284c7; box-shadow: 0 2px 5px rgba(0,0,0,0.2); font-weight: 700; font-size: 0.75rem;">${index + 1}</div>`,
+        className: '',
+        iconSize: [26, 26],
+        iconAnchor: [13, 13]
+      });
+
+      L.marker([stop.lat, stop.lng], { icon: stopIcon })
+        .addTo(map)
+        .bindPopup(`<strong>Arrêt ${index + 1} : ${stop.name}</strong><br><i class="bi bi-clock"></i> Heure de passage : ${stop.time}`);
+    });
+
+    // Dessiner le tracé (si au moins 2 arrêts)
+    if (stops.length >= 2) {
+      const latlngs = stops.map(s => [s.lat, s.lng]);
+      L.polyline(latlngs, { color: '#0284c7', weight: 4, opacity: 0.6, dashArray: '5, 10' }).addTo(map);
+    }
+
+    // Icône personnalisée de la navette live
+    const shuttleIcon = L.divIcon({
+      html: `<div style="background-color: #0284c7; color: white; border-radius: 50%; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border: 3px solid white; box-shadow: 0 4px 12px rgba(0,0,0,0.3); font-size: 1.25rem;"><i class="bi bi-bus-front-fill animate-pulse"></i></div>`,
+      className: '',
+      iconSize: [40, 40],
+      iconAnchor: [20, 20]
+    });
+
+    // Marqueur de la navette active
+    const liveShuttleMarker = L.marker([shuttleLat, shuttleLng], { icon: shuttleIcon })
+      .addTo(map)
+      .bindPopup("<strong>Ma navette</strong><br>En déplacement en direct.");
+
+    // Fonction de rafraîchissement des coordonnées via l'API
+    function updateShuttlePosition() {
+      fetch("{% url 'api_positions' %}")
+        .then(response => response.json())
+        .then(data => {
+          const currentShuttle = data.navettes.find(n => n.id === {{ navette.id }});
+          if (currentShuttle) {
+            const newPos = [currentShuttle.lat, currentShuttle.lng];
+            liveShuttleMarker.setLatLng(newPos);
+          }
+        })
+        .catch(err => console.error("Erreur de rafraîchissement live :", err));
+    }
+
+    // Intervalle de mise à jour (chaque 5 secondes)
+    setInterval(updateShuttlePosition, 5000);
+  });
+</script>
+{% endif %}
+{% endblock %}
